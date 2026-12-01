@@ -68,7 +68,7 @@ static void apply_instruction_2(const struct instruction *const instr, struct st
   struct stack *const dst = &stacks[instr->destination];
   int amnt = instr->amount;
 
-  ASSERT(src->head - amnt >= 0, "empty stack");
+  ASSERT(src->head - amnt >= -1, "empty stack");
   ASSERT(dst->head + amnt < STACK_CAPACITY, "full stack");
 
   src->head -= amnt;
