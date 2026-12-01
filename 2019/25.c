@@ -196,8 +196,6 @@ static void parse_prompt(const char *const prompt, struct room *const room, char
 static struct room *decide_explore_direction(const struct room *const room, const char **const direction) {
   struct room *best = NULL;
 
-  int count_unvisited = 0;
-  ;
   for (int i = 0; i < 4; i++) {
     struct room *next;
     const char *d;
@@ -235,10 +233,6 @@ static struct room *decide_explore_direction(const struct room *const room, cons
       best = next;
       *direction = d;
     }
-
-    if (next->times_visited == 0) {
-      count_unvisited++;
-    }
   }
 
   return best;
@@ -246,7 +240,6 @@ static struct room *decide_explore_direction(const struct room *const room, cons
 
 static struct room *explore_and_recover_all_items(struct IntCodeMachine *machine) {
   int count = 0;
-  int items = 0;
   struct room *room = alloc_room();
   struct room *prev = NULL;
   init_room(room);
@@ -293,7 +286,6 @@ static struct room *explore_and_recover_all_items(struct IntCodeMachine *machine
     }
 
     if (item[0] != '\0') {
-      items++;
       ASSERT(machine_send_input_string(machine, "take "), "machine accepted no input");
       ASSERT(machine_send_input_string(machine, item), "machine accepted no input");
       ASSERT(machine_send_input_string(machine, "\n"), "machine accepted no input");

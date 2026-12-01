@@ -492,7 +492,7 @@ static void solution2(const char *const input, char *const output) {
 done:
 
   // find any straight pipe that touches the outside
-  for (int i = 0;; i++) {
+  for (;;) {
     outside.x += 1;
     if (outside.x >= width) {
       outside.x = 0;

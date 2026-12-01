@@ -201,7 +201,7 @@ static struct number **parse_input(const char *input, size_t *const len) {
   *len = 0;
   struct number **list = malloc(size * sizeof(*list));
 
-  while (*input != '\0') {
+  do {
     if (*len >= size) {
       size *= 2;
       list = realloc(list, size * sizeof(*list));
@@ -214,7 +214,9 @@ static struct number **parse_input(const char *input, size_t *const len) {
     if (*input == '\n') {
       input += 1;
     }
-  }
+  } while (*input != '\0');
+
+  ASSERT(*len > 0, "parse error");
 
   return list;
 }
@@ -230,7 +232,6 @@ __attribute__((pure)) static unsigned magnitude(const struct number *const numbe
 static void solution1(const char *const input, char *const output) {
   size_t len_numbers;
   struct number **numbers = parse_input(input, &len_numbers);
-  ASSERT(len_numbers > 0, "parse error");
 
   struct number *total = numbers[0];
   for (size_t i = 1; i < len_numbers; i++) {

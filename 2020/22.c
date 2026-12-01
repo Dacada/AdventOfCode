@@ -175,7 +175,7 @@ static void parse(const char *input, struct deque *const deck1, struct deque *co
   ASSERT(strncmp(expect1, input, len1) == 0, "parse error");
   input += len1;
 
-  for (int i = 0;; i++) {
+  for (;;) {
     deque_pushback(deck1, parse_int(&input));
     ASSERT(*input == '\n', "parse error");
     input++;
@@ -189,7 +189,7 @@ static void parse(const char *input, struct deque *const deck1, struct deque *co
   ASSERT(strncmp(expect2, input, len2) == 0, "parse error");
   input += len2;
 
-  for (int i = 0;; i++) {
+  for (;;) {
     deque_pushback(deck2, parse_int(&input));
     ASSERT(*input == '\n', "parse error");
     input++;
@@ -226,6 +226,10 @@ static void solution1(const char *const input, char *const output) {
   parse(input, &deck1, &deck2);
 
   for (int round = 1; !deque_empty(&deck1) && !deque_empty(&deck2); round++) {
+#ifndef DEBUG
+    (void)round;
+#endif
+
     DBG("-- Round %d --", round);
     DBG("Player 1's deck:");
     deque_print(&deck1);
@@ -315,6 +319,10 @@ static int recursive_combat(struct deque *const deck1, struct deque *const deck2
   DBG("=== Game %d ===", thisGame);
 
   for (int roundCount = 1; !deque_empty(deck1) && !deque_empty(deck2); roundCount++) {
+#ifndef DEBUG
+    (void)roundCount;
+#endif
+
     DBG("-- Round %d (Game %d) --", roundCount, thisGame);
     DBG("Player 1's deck:");
     deque_print(deck1);

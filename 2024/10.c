@@ -26,6 +26,7 @@ static void parse_input(const char *input, int **trails, int *width, int *height
   *trailheads = arr;
 }
 
+__attribute__((pure))
 static int get_trailhead_score(const int *trails, int height, int width, struct aoc_point trailhead, bool ignore_seen) {
   struct aoc_point stack[64];
   int stacki = 0;

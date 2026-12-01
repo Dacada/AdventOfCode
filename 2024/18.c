@@ -152,6 +152,8 @@ static void solution2(const char *input, char *const output) {
   struct key key;
   key.points = points;
   key.npoints = npoints;
+  key.last_was_blocked = false;
+  key.last = NULL;
 
   // assumption: bsearch performs an actual binary search, where (if match not
   // found) the last point traversed will be in the boundary between lesser than
@@ -160,6 +162,7 @@ static void solution2(const char *input, char *const output) {
   // self: if this breaks, replace it with a linear search and be done with it
   void *res = bsearch(&key, points, npoints, sizeof(*points), is_path_cut_off);
   ASSERT(res == NULL, "expected bsearch to find nothing");
+  ASSERT(key.last != NULL, "bearch did not run comparator function");
 
   struct aoc_point *result = key.last;
   if (!key.last_was_blocked) {
