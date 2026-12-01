@@ -105,6 +105,8 @@ static void show_map(int map[MAPSIZE][MAPSIZE], struct vec2 pos) {
 }
 #endif
 
+// GCC 16.2.1 (20260810): tail-call optimization of this function causes incorrect maze generation
+__attribute__((optimize("no-optimize-sibling-calls")))
 static void draw_map(const struct vec2 pos, int map[MAPSIZE][MAPSIZE], struct IntCodeMachine *const machine,
                      const struct vec2 start, const bool first) {
 #ifdef DEBUG

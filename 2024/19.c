@@ -56,6 +56,8 @@ static void trie_add(struct trie *trie, const struct slice str, long value) {
   trie_add(*next, new, value);
 }
 
+// GCC 16.2.1 (20260810): tail-call optimization of this function causes a segmentation fault
+__attribute__((optimize("no-optimize-sibling-calls")))
 __attribute__((pure)) static long trie_lookup(struct trie *trie, const struct slice str) {
   if (str.len == 0) {
     return trie->value;
