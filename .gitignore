@@ -5,3 +5,4 @@ session.txt
 .venv
 .env
 compile_flags.txt
+compile_commands.json
