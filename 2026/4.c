@@ -6,8 +6,12 @@ struct pattern {
   char colors[8];
 };
 
-static struct pattern parse_barcode(const char **input) {
-  struct pattern barcode;
+static bool parse_barcode(const char **input, void *ret_generic) {
+  struct pattern *barcode = ret_generic;
+
+  if (**input == '\0') {
+    return false;
+  }
 
   int i=0;
   while (**input != '\0' && **input != '\n') {
@@ -24,26 +28,13 @@ static struct pattern parse_barcode(const char **input) {
     ASSERT(any, "parse errror %c", c);
 #endif
 
-    barcode.colors[i++] = c;
+    barcode->colors[i++] = c;
     *input += 1;
   }
-  barcode.len = i;
+  barcode->len = i;
 
   aoc_skip_space(input);
-  return barcode;
-}
-
-static struct pattern *parse_input(const char **input, int *len) {
-  struct aoc_dynarr arr;
-  aoc_dynarr_init(&arr, sizeof(struct pattern), 64);
-
-  while (**input != '\0') {
-    struct pattern *barcode = aoc_dynarr_grow(&arr, 1);
-    *barcode = parse_barcode(input);
-  }
-
-  *len = arr.len;
-  return arr.data;
+  return true;
 }
 
 #define MAX_CANDIDATE_LEN (1<<11)
@@ -87,7 +78,7 @@ static int shortest_subpattern(char *pattern_colors, int pattern_len) {
 
 static void solution1(const char *input, char *const output) {
   int len;
-  struct pattern *barcodes = parse_input(&input, &len);
+  struct pattern *barcodes = aoc_parse_sequence(&input, &len, sizeof(*barcodes), 64, parse_barcode);
 
   int total = 0;
   for (int i = 0; i < len; i++) {
@@ -102,36 +93,25 @@ static void solution1(const char *input, char *const output) {
   free(barcodes);
 }
 
-static char *parse_input_2(const char **input, int *len) {
-  struct aoc_dynarr arr;
-  aoc_dynarr_init(&arr, 1, 256);
+static bool parse_barcode_2(const char **input, void *res_generic) {
+  char *chr = res_generic;
 
-  while (**input != '\0') {
-    if (**input != '\n') {
-      char *c = aoc_dynarr_grow(&arr, 1);
-      *c = **input;
-
-#ifdef DEBUG
-    bool any = false;
-    for (int j = 0; j < 7; j++) {
-      if (*c == "roygbv?"[j]) {
-        any = true;
-        break;
-      }
-    }
-    ASSERT(any, "parse errror %c", *c);
-#endif
-    }
-    *input += 1;
+  aoc_skip_space(input);
+  if (**input == '\0') {
+    return false;
   }
 
-  *len = arr.len;
-  return arr.data;
+  aoc_skip_space(input);
+  *chr = **input;
+
+  *input += 1;
+
+  return true;
 }
 
 static void solution2(const char *input, char *const output) {
   int len;
-  char *barcode = parse_input_2(&input, &len);
+  char *barcode = aoc_parse_sequence(&input, &len, sizeof(*barcode), 256, parse_barcode_2);
   int result = shortest_subpattern(barcode, len);
   snprintf(output, OUTPUT_BUFFER_SIZE, "%d", result);
   free(barcode);
