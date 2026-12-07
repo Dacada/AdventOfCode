@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdint.h>
 
 #ifdef DEBUG
 
@@ -95,18 +96,19 @@ void aoc_dynarr_truncate(struct aoc_dynarr *arr);
 __attribute__((malloc)) __attribute__((alloc_size(1))) __attribute__((returns_nonnull)) void *aoc_malloc(size_t size);
 __attribute__((alloc_size(2))) __attribute__((returns_nonnull)) void *aoc_realloc(void *ptr, size_t size);
 
+typedef int(aoc_cmp_callback)(const void *, const void *);
+
 typedef void(aoc_solution_callback)(const char *const, char *const);
 typedef void(aoc_permute_callback)(int *const, void *);
 typedef void(aoc_combinations_callback)(int *const, void *);
 typedef void(aoc_parse_grid_callback)(const char **, void *, int, int, void *);
-typedef int(aoc_heap_cmp_callback)(const void *, const void *);
 
 struct aoc_heap {
   struct aoc_dynarr arr;
-  aoc_heap_cmp_callback *cmp;
+  aoc_cmp_callback *cmp;
 };
 
-void aoc_heap_init(struct aoc_heap *heap, size_t size, int cap, aoc_heap_cmp_callback cb);
+void aoc_heap_init(struct aoc_heap *heap, size_t size, int cap, aoc_cmp_callback cb);
 __attribute__((pure)) bool aoc_heap_empty(const struct aoc_heap *heap);
 void aoc_heap_free(struct aoc_heap *heap);
 void aoc_heap_push(struct aoc_heap *heap, const void *element);
@@ -179,6 +181,12 @@ int *aoc_parse_grid_digits(const char **input, int *height, int *width);
 // to by the input is not a digit.
 int aoc_parse_int(const char **input);
 long aoc_parse_long(const char **input);
+
+// Same as the above, but also optionally expect '-' or '+' before the number itself.
+int aoc_parse_signed_int(const char **input);
+long aoc_parse_signed_long(const char **input);
+
+// Other parsing utils
 void aoc_skip_space(const char **input);
 void aoc_expect_text(const char **input, const char *text, size_t len);
 void aoc_expect_char(const char **input, char expect);
@@ -192,5 +200,24 @@ __attribute__((pure)) int aoc_cmp_int(const void *v1, const void *v2);
 
 __attribute__((const)) int aoc_modulo_int(int a, int b);
 __attribute__((const)) long aoc_modulo_long(long a, long b);
+
+size_t aoc_lower_bound(const void *key, const void *base, size_t nmemb, size_t size, aoc_cmp_callback compar);
+
+/*
+ * Solves m linear equations in n integer variables.
+ *
+ * A: m*(n+1) row-major augmented matrix (last column is RHS).
+ * x: n-element solution vector.
+ * V: n*n scratch space.
+ * unique: n booleans; unique[i] iff x[i] is uniquely determined.
+ *
+ * Returns: -1 no integer solution, 0 unique, 1 infinite.
+ * On failure, x and unique are unchanged.
+ *
+ * Modifies A and V. No internal allocations.
+ * Arrays must not overlap. Assumes positive dimensions
+ * and no signed integer overflow.
+ */
+int aoc_linalg(int m, int n, int64_t *A, int64_t *x, int64_t *V, bool *unique);
 
 #endif

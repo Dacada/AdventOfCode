@@ -602,8 +602,26 @@ int *aoc_parse_grid_digits(const char **input, int *nrows, int *ncols) {
     n;                                                                                                                 \
   })
 
+#define AOC_PARSE_SIGNED(parse_num, type)                                                                              \
+  ({                                                                                                                   \
+    char sign = **input;                                                                                               \
+    if (sign == '+' || sign == '-') {                                                                                  \
+      *input += 1;                                                                                                     \
+    }                                                                                                                  \
+                                                                                                                       \
+    type n = parse_num(input);                                                                                         \
+    if (sign == '-') {                                                                                                 \
+      return -n;                                                                                                       \
+    }                                                                                                                  \
+    n;                                                                                                                 \
+  })
+
 int aoc_parse_int(const char **input) { return AOC_PARSE_NUM(input, int); }
 long aoc_parse_long(const char **input) { return AOC_PARSE_NUM(input, long); }
+
+int aoc_parse_signed_int(const char **input) { return AOC_PARSE_SIGNED(aoc_parse_int, int); }
+long aoc_parse_signed_long(const char **input) { return AOC_PARSE_SIGNED(aoc_parse_long, long); }
+
 void aoc_skip_space(const char **input) {
   while (isspace(**input)) {
     *input += 1;
@@ -650,7 +668,7 @@ int aoc_modulo_int(int a, int b) { return AOC_MODULO(a, b, int); }
 
 long aoc_modulo_long(long a, long b) { return AOC_MODULO(a, b, long); }
 
-void aoc_heap_init(struct aoc_heap *heap, size_t size, int cap, aoc_heap_cmp_callback cb) {
+void aoc_heap_init(struct aoc_heap *heap, size_t size, int cap, aoc_cmp_callback cb) {
   aoc_dynarr_init(&heap->arr, size, cap);
   heap->cmp = cb;
 }
@@ -659,7 +677,7 @@ void aoc_heap_free(struct aoc_heap *heap) { aoc_dynarr_free(&heap->arr); }
 
 bool aoc_heap_empty(const struct aoc_heap *heap) { return heap->arr.len == 0; }
 
-static void siftup(void *arr, int idx, size_t size, aoc_heap_cmp_callback cmp) {
+static void siftup(void *arr, int idx, size_t size, aoc_cmp_callback cmp) {
   while (idx > 0) {
     int parent_idx = (idx - 1) / 2;
     void *current = (char *)arr + idx * size;
@@ -678,7 +696,7 @@ static void siftup(void *arr, int idx, size_t size, aoc_heap_cmp_callback cmp) {
   }
 }
 
-static void siftdown(void *arr, int len, size_t size, aoc_heap_cmp_callback cmp) {
+static void siftdown(void *arr, int len, size_t size, aoc_cmp_callback cmp) {
   int idx = 0;
 
   for (;;) {
@@ -731,4 +749,158 @@ void aoc_heap_pop(struct aoc_heap *heap, void *result) {
   if (heap->arr.len > 1) {
     siftdown(heap->arr.data, heap->arr.len, heap->arr.size, heap->cmp);
   }
+}
+
+size_t aoc_lower_bound(const void *key, const void *base, size_t nmemb, size_t size, aoc_cmp_callback compar) {
+    const unsigned char *array = base;
+    size_t lo = 0;
+    size_t hi = nmemb;
+
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+
+        if (compar(key, array + mid * size) > 0)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+
+    return lo;
+}
+
+static inline void swap64(int64_t *a, int64_t *b)
+{
+    int64_t t = *a;
+    *a = *b;
+    *b = t;
+}
+
+int aoc_linalg(int m, int n, int64_t *A, int64_t *x, int64_t *V, bool *unique) {
+#define MAT(r, c) A[AOC_2D_IDX(c, r, n+1)]
+#define TRF(r, c) V[AOC_2D_IDX(c, r, n)]
+
+    // Initialize transformation matrix
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            TRF(i, j) = (i == j);
+
+    int rank = 0;
+
+    while (rank < m && rank < n) {
+        int k = rank;
+        int r = -1, c = -1;
+
+        // Find a nonzero pivot
+        for (int i = k; i < m && r == -1; i++)
+            for (int j = k; j < n; j++)
+                if (MAT(i, j) != 0) {
+                    r = i;
+                    c = j;
+                    break;
+                }
+
+        if (r == -1)
+            break;
+
+        // Swap rows
+        for (int j = 0; j <= n; j++)
+            swap64(&MAT(k, j), &MAT(r, j));
+
+        // Swap columns
+        for (int i = 0; i < m; i++)
+            swap64(&MAT(i, k), &MAT(i, c));
+
+        for (int i = 0; i < n; i++)
+            swap64(&TRF(i, k), &TRF(i, c));
+
+        // Diagonalize current row and column
+        for (;;) {
+            int changed = 0;
+
+            // Clear entries below pivot
+            for (int i = k + 1; i < m; i++) {
+                if (MAT(i, k) == 0)
+                    continue;
+
+                int64_t q = MAT(i, k) / MAT(k, k);
+
+                for (int j = k; j <= n; j++)
+                    MAT(i, j) -= q * MAT(k, j);
+
+                if (MAT(i, k) != 0)
+                    for (int j = k; j <= n; j++)
+                        swap64(&MAT(k, j), &MAT(i, j));
+
+                changed = 1;
+            }
+
+            // Clear entries to the right of pivot
+            for (int j = k + 1; j < n; j++) {
+                if (MAT(k, j) == 0)
+                    continue;
+
+                int64_t q = MAT(k, j) / MAT(k, k);
+
+                for (int i = 0; i < m; i++)
+                    MAT(i, j) -= q * MAT(i, k);
+
+                for (int i = 0; i < n; i++)
+                    TRF(i, j) -= q * TRF(i, k);
+
+                if (MAT(k, j) != 0) {
+                    for (int i = 0; i < m; i++)
+                        swap64(&MAT(i, k), &MAT(i, j));
+
+                    for (int i = 0; i < n; i++)
+                        swap64(&TRF(i, k), &TRF(i, j));
+                }
+
+                changed = 1;
+            }
+
+            if (!changed)
+                break;
+        }
+
+        rank++;
+    }
+
+    // Check inconsistent equations
+    for (int i = rank; i < m; i++)
+        if (MAT(i, n) != 0)
+            return -1;
+
+    // Check integer divisibility
+    for (int i = 0; i < rank; i++)
+        if (MAT(i, n) % MAT(i, i) != 0)
+            return -1;
+
+    // Solve diagonal system in place
+    for (int i = 0; i < rank; i++)
+        MAT(i, n) /= MAT(i, i);
+
+    // Recover original variables
+    for (int i = 0; i < n; i++) {
+        x[i] = 0;
+
+        for (int j = 0; j < rank; j++)
+            x[i] += TRF(i, j) * MAT(j, n);
+    }
+
+    // Determine which original variables are uniquely determined
+    for (int i = 0; i < n; i++) {
+      unique[i] = true;
+
+      for (int j = rank; j < n; j++) {
+        if (TRF(i, j) != 0) {
+          unique[i] = false;
+          break;
+        }
+      }
+    }
+
+#undef MAT
+#undef TRF
+
+    return (rank == n) ? 0 : 1;
 }
