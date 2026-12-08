@@ -98,6 +98,15 @@ __attribute__((alloc_size(2))) __attribute__((returns_nonnull)) void *aoc_reallo
 
 typedef int(aoc_cmp_callback)(const void *, const void *);
 
+// Get an element from a sorted dynarr by key. Return whether the element was found. If value is non-NULL it will be
+// copied to the pointed to memory.
+bool aoc_sorted_dynarr_try_get_const(const struct aoc_dynarr *arr, const void *key, void *value, aoc_cmp_callback cmp);
+
+// Get or insert an element into a sorted dynarr by key. Return whether the element was found. *value is initalized with
+// a pointer to the newly inserted memory when this returns false. It must be correctly initialized with the sort value
+// of key to avoid violating the sort invariant. Any modifying operation on arr may invalidate the *value pointer.
+bool aoc_sorted_dynarr_get_or_insert(struct aoc_dynarr *arr, const void *key, void **value, aoc_cmp_callback cmp);
+
 typedef void(aoc_solution_callback)(const char *const, char *const);
 typedef void(aoc_permute_callback)(int *const, void *);
 typedef void(aoc_combinations_callback)(int *const, void *);
@@ -219,5 +228,9 @@ size_t aoc_lower_bound(const void *key, const void *base, size_t nmemb, size_t s
  * and no signed integer overflow.
  */
 int aoc_linalg(int m, int n, int64_t *A, int64_t *x, int64_t *V, bool *unique);
+
+__attribute__((const)) long aoc_isqrt(long n);
+__attribute__((const)) long aoc_triangular_number(long n);
+__attribute__((const)) long aoc_inverse_triangular_number(long n, bool round_up);
 
 #endif

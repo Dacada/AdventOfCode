@@ -93,6 +93,48 @@ void *aoc_dynarr_shrink(struct aoc_dynarr *arr, int amount) {
 
 void aoc_dynarr_truncate(struct aoc_dynarr *arr) { arr->len = 0; }
 
+bool aoc_sorted_dynarr_try_get_const(const struct aoc_dynarr *arr, const void *key, void *value, aoc_cmp_callback cmp) {
+  int idx = aoc_lower_bound(key, arr->data, arr->len, arr->size, cmp);
+
+  if (idx >= arr->len) {
+    return false;
+  }
+
+  const void *entry = (const unsigned char *)arr->data + arr->size * idx;
+
+  if (cmp(entry, key) != 0) {
+    return false;
+  }
+
+  if (value != NULL) {
+    memcpy(value, entry, arr->size);
+  }
+
+  return true;
+}
+
+bool aoc_sorted_dynarr_get_or_insert(struct aoc_dynarr *arr, const void *key, void **value, aoc_cmp_callback cmp) {
+  int idx = aoc_lower_bound(key, arr->data, arr->len, arr->size, cmp);
+
+  if (idx >= arr->len) {
+    *value = aoc_dynarr_grow(arr, 1);
+    return false;
+  }
+
+  void *entry = (unsigned char *)arr->data + arr->size * idx;
+
+  if (cmp(entry, key) == 0) {
+    *value = entry;
+    return true;
+  }
+
+  aoc_dynarr_grow(arr, 1);
+  unsigned char *data = arr->data;
+  memmove(data + (idx + 1) * arr->size, data + idx * arr->size, (arr->len - idx - 1) * arr->size);
+  *value = data + idx * arr->size;
+  return false;
+}
+
 void *aoc_malloc(size_t size) {
   void *ptr = malloc(size);
   if (ptr == NULL) {
@@ -903,4 +945,29 @@ int aoc_linalg(int m, int n, int64_t *A, int64_t *x, int64_t *V, bool *unique) {
 #undef TRF
 
     return (rank == n) ? 0 : 1;
+}
+
+long aoc_isqrt(long n) {
+  if (n < 2) {
+    return n;
+  }
+
+  long x = n / 2 + 1;
+  long y = (x + n / x) / 2;
+
+  while (y < x) {
+    x = y;
+    y = (x + n / x) / 2;
+  }
+
+  return x;
+}
+
+long aoc_triangular_number(long n) {
+  return n * (n + 1) / 2;
+}
+
+long aoc_inverse_triangular_number(long n, bool round_up) {
+  long k = (aoc_isqrt(8 * n + 1) - 1) / 2;
+  return k + (round_up && aoc_triangular_number(k) != n);
 }
