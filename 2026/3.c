@@ -50,7 +50,7 @@ static void solution1(const char *input, char *const output) {
 }
 
 static bool exists(bool *trees, int width, int height, struct aoc_point p) {
-  return p.x >= 0 && p.y >= 0 && p.x < width && p.y < height && trees[AOC_2D_IDX(p.x, p.y, width)];
+  return aoc_point_in_limits(p, width, height) && trees[AOC_2D_IDX(p.x, p.y, width)];
 }
 
 /*
