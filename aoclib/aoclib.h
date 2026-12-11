@@ -82,17 +82,17 @@ void *aoc_dynarr_shrink(struct aoc_dynarr *arr, int amount);
 // Remove every element from the array but keep memory reserved
 void aoc_dynarr_truncate(struct aoc_dynarr *arr);
 
-#define AOC_DYNARR_IDX(arr, idx, type)                                                                                 \
+#define AOC_DYNARR_PTR(arr, idx, type)                                                                                 \
   ({                                                                                                                   \
     struct aoc_dynarr __arr = (arr);                                                                                   \
     int __idx = (idx);                                                                                                 \
-    ASSERT(__idx >= 0 && __idx < __arr.len, "aoc_array oob access: %d (len %d)", __idx, __arr.len);                    \
-    ASSERT(sizeof(type) == __arr.size, "aoc_array access with invalid type (expected size %ld but got %ld)",           \
-           __arr.size, sizeof(type));                                                                                  \
-    ASSERT(__arr.data != NULL, "aoc_array initialized access");                                                        \
-    type *__ptr = __arr.data;                                                                                          \
-    __ptr[__idx];                                                                                                      \
+    ASSERT(__idx >= 0 && __idx < __arr.len, "oob access");                                                             \
+    ASSERT(sizeof(type) == __arr.size, "invalid type size");                                                           \
+    ASSERT(__arr.data != NULL, "uninitialized array");                                                                 \
+    &((type *)__arr.data)[__idx];                                                                                      \
   })
+
+#define AOC_DYNARR_IDX(arr, idx, type) (*AOC_DYNARR_PTR(arr, idx, type))
 
 __attribute__((malloc)) __attribute__((alloc_size(1))) __attribute__((returns_nonnull)) void *aoc_malloc(size_t size);
 __attribute__((alloc_size(2))) __attribute__((returns_nonnull)) void *aoc_realloc(void *ptr, size_t size);
