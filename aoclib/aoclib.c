@@ -1,5 +1,6 @@
 #include "aoclib.h"
 #include <ctype.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -628,7 +629,7 @@ int *aoc_parse_grid_digits(const char **input, int *nrows, int *ncols) {
   return aoc_parse_grid(input, aoc_parse_grid_digit_callback, sizeof(int), nrows, ncols, NULL);
 }
 
-#define AOC_PARSE_NUM(input, type)                                                                                     \
+#define PARSE_NUM(input, type)                                                                                         \
   ({                                                                                                                   \
     ASSERT(isdigit(**input), "parse error, expected %c to be a digit", **input);                                       \
                                                                                                                        \
@@ -644,7 +645,12 @@ int *aoc_parse_grid_digits(const char **input, int *nrows, int *ncols) {
     n;                                                                                                                 \
   })
 
-#define AOC_PARSE_SIGNED(parse_num, type)                                                                              \
+int aoc_parse_int(const char **input) { return PARSE_NUM(input, int); }
+long aoc_parse_long(const char **input) { return PARSE_NUM(input, long); }
+
+#undef PARSE_NUM
+
+#define PARSE_SIGNED(parse_num, type)                                                                                  \
   ({                                                                                                                   \
     char sign = **input;                                                                                               \
     if (sign == '+' || sign == '-') {                                                                                  \
@@ -658,11 +664,10 @@ int *aoc_parse_grid_digits(const char **input, int *nrows, int *ncols) {
     n;                                                                                                                 \
   })
 
-int aoc_parse_int(const char **input) { return AOC_PARSE_NUM(input, int); }
-long aoc_parse_long(const char **input) { return AOC_PARSE_NUM(input, long); }
+int aoc_parse_signed_int(const char **input) { return PARSE_SIGNED(aoc_parse_int, int); }
+long aoc_parse_signed_long(const char **input) { return PARSE_SIGNED(aoc_parse_long, long); }
 
-int aoc_parse_signed_int(const char **input) { return AOC_PARSE_SIGNED(aoc_parse_int, int); }
-long aoc_parse_signed_long(const char **input) { return AOC_PARSE_SIGNED(aoc_parse_long, long); }
+#undef PARSE_NUM
 
 void aoc_skip_space(const char **input) {
   while (isspace(**input)) {
@@ -691,13 +696,18 @@ void *aoc_parse_sequence(const char **input, int *sequence_len, size_t size, int
   return arr.data;
 }
 
-int aoc_cmp_int(const void *v1, const void *v2) {
-  const int *p1 = v1;
-  const int *p2 = v2;
+#define CMP(v1, v2, type)                                                                                              \
+  const type *p1 = v1;                                                                                                 \
+  const type *p2 = v2;                                                                                                 \
   return *p1 - *p2;
-}
 
-#define AOC_MODULO(a, b, type)                                                                                         \
+int aoc_cmp_int(const void *v1, const void *v2){CMP(v1, v2, int)}
+
+int aoc_cmp_long(const void *v1, const void *v2){CMP(v1, v2, long)}
+
+#undef CMP
+
+#define MODULO(a, b, type)                                                                                             \
   ({                                                                                                                   \
     type result = a % b;                                                                                               \
     if (result < 0) {                                                                                                  \
@@ -706,9 +716,11 @@ int aoc_cmp_int(const void *v1, const void *v2) {
     result;                                                                                                            \
   })
 
-int aoc_modulo_int(int a, int b) { return AOC_MODULO(a, b, int); }
+int aoc_modulo_int(int a, int b) { return MODULO(a, b, int); }
 
-long aoc_modulo_long(long a, long b) { return AOC_MODULO(a, b, long); }
+long aoc_modulo_long(long a, long b) { return MODULO(a, b, long); }
+
+#undef MODULO
 
 void aoc_heap_init(struct aoc_heap *heap, size_t size, int cap, aoc_cmp_callback cb) {
   aoc_dynarr_init(&heap->arr, size, cap);
@@ -971,3 +983,53 @@ long aoc_inverse_triangular_number(long n, bool round_up) {
   long k = (aoc_isqrt(8 * n + 1) - 1) / 2;
   return k + (round_up && aoc_triangular_number(k) != n);
 }
+
+#define QUEUE_MASK(q) ((q)->array_length - 1)
+
+void aoc_queue_init(struct aoc_queue *q, size_t element_size, unsigned array_length_exponent) {
+  q->head = 0;
+  q->tail = 0;
+  q->element_size = element_size;
+  q->array_length = (size_t)1 << array_length_exponent;
+
+  q->elements = aoc_malloc(q->element_size * q->array_length);
+}
+
+void aoc_queue_free(struct aoc_queue *q) {
+  free(q->elements);
+}
+
+bool aoc_queue_empty(const struct aoc_queue *q) { return q->tail == q->head; }
+
+bool aoc_queue_full(const struct aoc_queue *q) { return aoc_queue_size(q) == q->array_length; }
+
+size_t aoc_queue_size(const struct aoc_queue *q) { return q->tail - q->head; }
+
+void *aoc_queue_push(struct aoc_queue *q) {
+  ASSERT(!aoc_queue_full(q), "push to full queue");
+
+  void *ptr = (unsigned char *)q->elements + (q->tail & QUEUE_MASK(q)) * q->element_size;
+  q->tail++;
+
+  return ptr;
+}
+
+void *aoc_queue_at(struct aoc_queue *q, size_t idx) {
+  ASSERT(idx < aoc_queue_size(q), "index queue out of bounds");
+  return (unsigned char *)q->elements + ((q->head + idx) & QUEUE_MASK(q)) * q->element_size;
+}
+
+void *aoc_queue_peek(struct aoc_queue *q) {
+  return aoc_queue_at(q, 0);
+}
+
+void *aoc_queue_pop(struct aoc_queue *q) {
+  ASSERT(!aoc_queue_empty(q), "pop from empty queue");
+
+  void *ptr = (unsigned char *)q->elements + (q->head & QUEUE_MASK(q)) * q->element_size;
+  q->head++;
+
+  return ptr;
+}
+
+#undef QUEUE_MASK

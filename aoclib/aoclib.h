@@ -56,6 +56,9 @@ __attribute__((const)) struct aoc_point aoc_point_move(struct aoc_point p, enum 
 
 #define AOC_2D_IDX(x, y, width) ((y) * (width) + (x))
 #define AOC_3D_IDX(x, y, z, width, height) ((z) * (width) * (height) + (y) * (width) + (x))
+#define AOC_IDX_TO_2D(idx, width) ((struct aoc_point){.x = (idx) % (width), .y = (idx) / (width)})
+#define AOC_IDX_TO_3D(idx, width, height)                                                                              \
+  ((struct aoc_point3d){.x = (idx) % (width), .y = ((idx) / (width)) % (height), .z = (idx) / ((width) * (height))})
 
 // Generic dynamic array implementation
 struct aoc_dynarr {
@@ -207,11 +210,12 @@ typedef bool(parser_callback)(const char **, void *);
 void *aoc_parse_sequence(const char **input, int *sequence_len, size_t size, int cap, parser_callback cb);
 
 __attribute__((pure)) int aoc_cmp_int(const void *v1, const void *v2);
+__attribute__((pure)) int aoc_cmp_long(const void *v1, const void *v2);
 
 __attribute__((const)) int aoc_modulo_int(int a, int b);
 __attribute__((const)) long aoc_modulo_long(long a, long b);
 
-size_t aoc_lower_bound(const void *key, const void *base, size_t nmemb, size_t size, aoc_cmp_callback compar);
+size_t aoc_lower_bound(const void *key, const void *base, size_t nmemb, size_t size, aoc_cmp_callback cmp);
 
 /*
  * Solves m linear equations in n integer variables.
@@ -233,5 +237,24 @@ int aoc_linalg(int m, int n, int64_t *A, int64_t *x, int64_t *V, bool *unique);
 __attribute__((const)) long aoc_isqrt(long n);
 __attribute__((const)) long aoc_triangular_number(long n);
 __attribute__((const)) long aoc_inverse_triangular_number(long n, bool round_up);
+
+struct aoc_queue {
+  void *elements;
+  size_t head;
+  size_t tail;
+
+  size_t element_size;
+  size_t array_length;
+};
+
+void aoc_queue_init(struct aoc_queue *q, size_t element_size, unsigned array_length_exponent);
+void aoc_queue_free(struct aoc_queue *q);
+__attribute__((pure)) bool aoc_queue_empty(const struct aoc_queue *q);
+__attribute__((pure)) bool aoc_queue_full(const struct aoc_queue *q);
+__attribute__((pure)) size_t aoc_queue_size(const struct aoc_queue *q);
+void *aoc_queue_push(struct aoc_queue *q);
+__attribute__((pure)) void *aoc_queue_at(struct aoc_queue *q, size_t idx);
+__attribute__((pure)) void *aoc_queue_peek(struct aoc_queue *q);
+void *aoc_queue_pop(struct aoc_queue *q);
 
 #endif
