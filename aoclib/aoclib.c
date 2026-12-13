@@ -1034,6 +1034,8 @@ void *aoc_queue_pop(struct aoc_queue *q) {
   return ptr;
 }
 
+#undef QUEUE_MASK
+
 static inline uint64_t splitmix64_hash(uint64_t x) {
     x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9UL;
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebUL;
@@ -1112,5 +1114,3 @@ bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val) {
 
   return *aoc_hashset_find(h, val) == val;
 }
-
-#undef QUEUE_MASK
