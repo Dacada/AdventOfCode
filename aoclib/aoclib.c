@@ -997,8 +997,11 @@ void aoc_queue_init(struct aoc_queue *q, size_t element_size, unsigned array_len
   q->elements = aoc_malloc(q->element_size * q->array_length);
 }
 
-void aoc_queue_free(struct aoc_queue *q) {
-  free(q->elements);
+void aoc_queue_free(struct aoc_queue *q) { free(q->elements); }
+
+void aoc_queue_reset(struct aoc_queue *q) {
+  q->head = 0;
+  q->tail = 0;
 }
 
 bool aoc_queue_empty(const struct aoc_queue *q) { return q->tail == q->head; }

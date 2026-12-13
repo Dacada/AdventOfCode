@@ -249,6 +249,7 @@ struct aoc_queue {
 
 void aoc_queue_init(struct aoc_queue *q, size_t element_size, unsigned array_length_exponent);
 void aoc_queue_free(struct aoc_queue *q);
+void aoc_queue_reset(struct aoc_queue *q);
 __attribute__((pure)) bool aoc_queue_empty(const struct aoc_queue *q);
 __attribute__((pure)) bool aoc_queue_full(const struct aoc_queue *q);
 __attribute__((pure)) size_t aoc_queue_size(const struct aoc_queue *q);

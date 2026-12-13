@@ -229,48 +229,42 @@ static void get_neighbors(struct state *states, int x, int y, int height, int wi
   }
 }
 
-static bool resolve_locally(struct state *states, const char *board, int height, int width) {
-  bool changed;
+static bool resolve_locally(struct aoc_queue *positions, struct state *states, const char *board, int height, int width) {
+  while (!aoc_queue_empty(positions)) {
+    struct aoc_point p = *(struct aoc_point *)aoc_queue_pop(positions);
+    int idx = AOC_2D_IDX(p.x, p.y, width);
 
-  do {
-    changed = false;
+    if (board[idx] == '#') {
+      continue;
+    }
 
-    for (int j = 0; j < height; j++) {
-      for (int i = 0; i < width; i++) {
-        int idx = AOC_2D_IDX(i, j, width);
+    struct state current = states[idx];
+    if (current.valid_traces == 0) {
+      return false;
+    }
 
-        if (board[idx] == '#') {
-          continue;
-        }
+    struct state neighbors[4];
+    get_neighbors(states, p.x, p.y, height, width, neighbors);
 
-        struct state current = states[idx];
-        int current_count = state_count(current);
+    struct state next;
+    get_candidates(neighbors, &next.valid_traces);
 
-        if (current_count == 0) {
-          return false;
-        }
+    merge_valid_traces(&next.valid_traces, current.valid_traces);
 
-        struct state neighbors[4];
-        get_neighbors(states, i, j, height, width, neighbors);
+    if (next.valid_traces == 0) {
+      return false;
+    }
 
-        struct state next;
-        get_candidates(neighbors, &next.valid_traces);
-
-        merge_valid_traces(&next.valid_traces, current.valid_traces);
-
-        int next_count = state_count(next);
-
-        if (next_count == 0) {
-          return false;
-        }
-
-        if (next_count < current_count) {
-          states[idx] = next;
-          changed = true;
+    if (next.valid_traces != current.valid_traces) {
+      states[idx] = next;
+      for (int i = 0; i < 4; i++) {
+        struct aoc_point q = aoc_point_move(p, i);
+        if (aoc_point_in_limits(q, width, height)) {
+          *(struct aoc_point *)aoc_queue_push(positions) = q;
         }
       }
     }
-  } while (changed);
+  }
 
   return true;
 }
@@ -282,7 +276,17 @@ static void solution1(const char *input, char *const output) {
   struct state *states = aoc_malloc(height * width * sizeof(*states));
   init_states(states, board, height, width);
 
-  bool outcome = resolve_locally(states, board, height, width);
+  struct aoc_queue positions;
+  aoc_queue_init(&positions, sizeof(struct aoc_point), 16);
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i++) {
+      struct aoc_point *p = aoc_queue_push(&positions);
+      p->x = i;
+      p->y = j;
+    }
+  }
+
+  bool outcome = resolve_locally(&positions, states, board, height, width);
   ASSERT(outcome, "bad board??");
 
   long res = calc_print_time(states, width, height);
@@ -300,6 +304,7 @@ static void solution1(const char *input, char *const output) {
 #endif
 
   snprintf(output, OUTPUT_BUFFER_SIZE, "%ld", res);
+  aoc_queue_free(&positions);
   free(board);
   free(states);
 }
@@ -366,18 +371,21 @@ static bool could_become_one_big_loop(struct state *states, int height, int widt
 }
 
 struct iter_state {
+  struct aoc_point changed;
   struct state *states;
 };
 
-static void stack_push(struct aoc_dynarr *stack, const struct state *states, int height, int width) {
+static void stack_push(struct aoc_dynarr *stack, const struct state *states, struct aoc_point changed, int height, int width) {
   struct iter_state *state = aoc_dynarr_grow(stack, 1);
   size_t size = sizeof(*states) * height * width;
   state->states = aoc_malloc(size);
+  state->changed = changed;
   memcpy(state->states, states, size);
 }
 
-static struct state *stack_pop(struct aoc_dynarr *stack) {
+static struct state *stack_pop(struct aoc_dynarr *stack, struct aoc_point *changed) {
   struct iter_state *state = aoc_dynarr_shrink(stack, 1);
+  *changed = state->changed;
   return state->states;
 }
 
@@ -389,9 +397,12 @@ static void stack_free_all(struct aoc_dynarr *stack) {
 }
 
 static bool resolve_globally(struct state *orig_states, char *board, int height, int width) {
+  struct aoc_queue queue;
+  aoc_queue_init(&queue, sizeof(struct aoc_point), 11);
+
   struct aoc_dynarr stack;
   aoc_dynarr_init(&stack, sizeof(struct iter_state), 2048);
-  stack_push(&stack, orig_states, height, width);
+  stack_push(&stack, orig_states, (struct aoc_point){0, 0}, height, width);
 
 #ifdef DEBUG
   int iterations = 0;
@@ -402,10 +413,20 @@ static bool resolve_globally(struct state *orig_states, char *board, int height,
     iterations += 1;
 #endif
 
-    struct state *states = stack_pop(&stack);
+    struct aoc_point changed;
+    struct state *states = stack_pop(&stack, &changed);
+
+    aoc_queue_reset(&queue);
+    for (int i = 0; i < 4; i++) {
+      struct aoc_point q = aoc_point_move(changed, i);
+      if (aoc_point_in_limits(q, width, height)) {
+        *(struct aoc_point *)aoc_queue_push(&queue) = q;
+      }
+    }
+    *(struct aoc_point *)aoc_queue_push(&queue) = changed;
 
     // find the next fixed point
-    if (!resolve_locally(states, board, height, width)) {
+    if (!resolve_locally(&queue, states, board, height, width)) {
       // unsatisfiable, discard this branch
       free(states);
       continue;
@@ -454,7 +475,7 @@ static bool resolve_globally(struct state *orig_states, char *board, int height,
         remaining &= remaining - 1;
 
         states[idx] = next;
-        stack_push(&stack, states, height, width);
+        stack_push(&stack, states, best_cell, height, width);
       }
 
       free(states);
@@ -463,10 +484,12 @@ static bool resolve_globally(struct state *orig_states, char *board, int height,
 
     memcpy(orig_states, states, sizeof(*states) * width * height);
     free(states);
+    aoc_queue_free(&queue);
     stack_free_all(&stack);
     return true;
   }
 
+  aoc_queue_free(&queue);
   stack_free_all(&stack);
   return false;
 }
@@ -478,12 +501,26 @@ static void solution2(const char *input, char *const output) {
   struct state *states = aoc_malloc(height * width * sizeof(*states));
   init_states(states, board, height, width);
 
-  bool outcome = resolve_globally(states, board, height, width);
+  struct aoc_queue positions;
+  aoc_queue_init(&positions, sizeof(struct aoc_point), 16);
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i++) {
+      struct aoc_point *p = aoc_queue_push(&positions);
+      p->x = i;
+      p->y = j;
+    }
+  }
+
+  bool outcome = resolve_locally(&positions, states, board, height, width);
+  ASSERT(outcome, "bad board??");
+
+  outcome = resolve_globally(states, board, height, width);
   ASSERT(outcome, "bad board?");
 
   long res = calc_print_time(states, width, height);
 
   snprintf(output, OUTPUT_BUFFER_SIZE, "%ld", res);
+  aoc_queue_free(&positions);
   free(board);
   free(states);
 }
