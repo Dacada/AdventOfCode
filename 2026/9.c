@@ -304,37 +304,6 @@ static void solution1(const char *input, char *const output) {
   free(states);
 }
 
-#define QUEUE_SIZE 2048
-
-struct queue {
-  struct aoc_point elements[QUEUE_SIZE];
-  int head;
-  int tail;
-};
-
-static void queue_init(struct queue *q) {
-  q->head = 0;
-  q->tail = 0;
-}
-
-static bool queue_empty(const struct queue *q) {
-  return q->head == q->tail;
-}
-
-static void queue_push(struct queue *q, struct aoc_point p) {
-  q->elements[q->tail] = p;
-  q->tail += 1;
-  q->tail %= QUEUE_SIZE;
-  ASSERT(!queue_empty(q), "queue full");
-}
-
-static struct aoc_point queue_pop(struct queue *q) {
-  ASSERT(!queue_empty(q), "queue empty");
-  struct aoc_point p = q->elements[q->head];
-  q->head += 1;
-  q->head %= QUEUE_SIZE;
-  return p;
-}
 
 static bool could_become_one_big_loop(struct state *states, int height, int width) {
   struct aoc_point p = {0};
@@ -355,14 +324,16 @@ static bool could_become_one_big_loop(struct state *states, int height, int widt
 
   ASSERT(unblocked_state_count > 0, "no unblocked states");
 
-  struct queue q;
-  queue_init(&q);
-  queue_push(&q, p);
+  struct aoc_queue queue;
+  struct aoc_queue *q = &queue;
+  aoc_queue_init(q, sizeof(struct aoc_point), 11);
+  *(struct aoc_point*)aoc_queue_push(q) = p;
+
   reachable[AOC_2D_IDX(p.x, p.y, width)] = true;
 
   int reachable_state_count = 1;
-  while (!queue_empty(&q)) {
-    p = queue_pop(&q);
+  while (!aoc_queue_empty(q)) {
+    p = *(struct aoc_point *)aoc_queue_pop(q);
     int idx = AOC_2D_IDX(p.x, p.y, width);
 
     struct state state = states[idx];
@@ -385,10 +356,11 @@ static bool could_become_one_big_loop(struct state *states, int height, int widt
 
       reachable[nidx] = true;
       reachable_state_count += 1;
-      queue_push(&q, n);
+      *(struct aoc_point *)aoc_queue_push(q) = n;
     }
   }
 
+  aoc_queue_free(q);
   free(reachable);
   return unblocked_state_count == reachable_state_count;
 }
