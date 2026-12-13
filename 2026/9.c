@@ -14,42 +14,77 @@ enum trace {
 };
 
 struct state {
-  bool valid_traces[6];
+  unsigned valid_traces;
 };
+
+static inline bool get_valid_trace(unsigned valid_traces, int i) { return (valid_traces & (1U << i)) != 0; }
+
+static inline void set_valid_trace(unsigned *valid_traces, int i, bool val) {
+  if (val) {
+    *valid_traces |= 1U << i;
+  } else {
+    *valid_traces &= ~(1U << i);
+  }
+}
+
+static inline void merge_valid_traces(unsigned *traces1, unsigned traces2) {
+  *traces1 &= traces2;
+}
+
+static inline int count_valid_traces(unsigned valid_traces) {
+  return __builtin_popcount(valid_traces);
+}
+
+__attribute__((pure))
+static inline enum trace first_valid_trace(unsigned valid_traces) {
+  if (valid_traces == 0) {
+    FAIL("no valid traces");
+  }
+
+  return __builtin_ctz(valid_traces);
+}
+
+static inline void clear_valid_traces(unsigned *valid_traces) {
+  *valid_traces = 0;
+}
+
+static inline void set_all_valid_traces(unsigned *valid_traces) {
+  *valid_traces = 0x3F;
+}
+
+static inline void single_valid_trace(unsigned *valid_traces, enum trace t) {
+  *valid_traces = 1U << t;
+}
 
 static void init_states(struct state *states, const char *board, int height, int width) {
   for (int j = 0; j < height; j++) {
     for (int i = 0; i < width; i++) {
       int idx = AOC_2D_IDX(i, j, width);
-      for (int k = 0; k < 6; k++) {
-        states[idx].valid_traces[k] = false;
-      }
+      clear_valid_traces(&states[idx].valid_traces);
 
       switch (board[idx]) {
       case '#':
         break;
       case '.':
-        for (int k = 0; k < 6; k++) {
-          states[idx].valid_traces[k] = true;
-        }
+        set_all_valid_traces(&states[idx].valid_traces);
         break;
       case '|':
-        states[idx].valid_traces[NS] = true;
+        set_valid_trace(&states[idx].valid_traces, NS, true);
         break;
       case '-':
-        states[idx].valid_traces[EW] = true;
+        set_valid_trace(&states[idx].valid_traces, EW, true);
         break;
       case 'F':
-        states[idx].valid_traces[SE] = true;
+        set_valid_trace(&states[idx].valid_traces, SE, true);
         break;
       case '7':
-        states[idx].valid_traces[SW] = true;
+        set_valid_trace(&states[idx].valid_traces, SW, true);
         break;
       case 'L':
-        states[idx].valid_traces[NE] = true;
+        set_valid_trace(&states[idx].valid_traces, NE, true);
         break;
       case 'J':
-        states[idx].valid_traces[NW] = true;
+        set_valid_trace(&states[idx].valid_traces, NW, true);
         break;
       default:
         FAIL("bad board");
@@ -59,25 +94,12 @@ static void init_states(struct state *states, const char *board, int height, int
 }
 
 static int state_count(struct state state) {
-  int count = 0;
-  for (enum trace t = 0; t < 6; t++) {
-    if (state.valid_traces[t]) {
-      count += 1;
-    }
-  }
-  return count;
+  return count_valid_traces(state.valid_traces);
 }
 
 static enum trace state_to_trace(const struct state state) {
   ASSERT(state_count(state) == 1, "bad state");
-
-  for (enum trace t = 0; t < 6; t++) {
-    if (state.valid_traces[t]) {
-      return t;
-    }
-  }
-
-  FAIL("impossible");
+  return first_valid_trace(state.valid_traces);
 }
 
 static long calc_print_time(const struct state *states, int width, int height) {
@@ -124,49 +146,19 @@ static long calc_print_time(const struct state *states, int width, int height) {
   return total;
 }
 
-__attribute__((const))
-static bool trace_points_dir(enum trace trace, enum aoc_direction dir) {
-  switch (dir) {
-  case AOC_DIRECTION_NORTH:
-    return trace == NS || trace == NE || trace == NW;
-  case AOC_DIRECTION_SOUTH:
-    return trace == NS || trace == SE || trace == SW;
-  case AOC_DIRECTION_EAST:
-    return trace == EW || trace == NE || trace == SE;
-  case AOC_DIRECTION_WEST:
-    return trace == EW || trace == NW || trace == SW;
-  default:
-    FAIL("bad dir %d", dir);
-  }
+static const unsigned direction_masks[4] = {
+    [AOC_DIRECTION_NORTH] = (1U << NS) | (1U << NE) | (1U << NW),
+    [AOC_DIRECTION_SOUTH] = (1U << NS) | (1U << SE) | (1U << SW),
+    [AOC_DIRECTION_EAST] = (1U << EW) | (1U << NE) | (1U << SE),
+    [AOC_DIRECTION_WEST] = (1U << EW) | (1U << NW) | (1U << SW),
+};
+
+static inline bool state_might_point_dir(struct state state, enum aoc_direction dir) {
+  return (state.valid_traces & direction_masks[dir]) != 0;
 }
 
-static bool state_might_point_dir(struct state state, enum aoc_direction dir) {
-  for (int t = 0; t < 6; t++) {
-    if (!state.valid_traces[t]) {
-      continue;
-    }
-    if (trace_points_dir(t, dir)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool state_might_not_point_dir(struct state state, enum aoc_direction dir) {
-  bool any_valid = false;
-
-  for (int t = 0; t < 6; t++) {
-    if (!state.valid_traces[t]) {
-      continue;
-    }
-
-    any_valid = true;
-    if (!trace_points_dir(t, dir)) {
-      return true;
-    }
-  }
-
-  return !any_valid;
+static inline bool state_might_not_point_dir(struct state state, enum aoc_direction dir) {
+  return state.valid_traces == 0 || (state.valid_traces & ~direction_masks[dir]) != 0;
 }
 
 static enum trace dirs_to_trace(enum aoc_direction dir1, enum aoc_direction dir2) {
@@ -189,10 +181,8 @@ static enum trace dirs_to_trace(enum aoc_direction dir1, enum aoc_direction dir2
   FAIL("bad bits!");
 }
 
-static void get_candidates(const struct state neighbors[4], bool candidates[6]) {
-  for (int i = 0; i < 6; i++) {
-    candidates[i] = false;
-  }
+static void get_candidates(const struct state neighbors[4], unsigned *candidates) {
+  clear_valid_traces(candidates);
 
   for (int dir1 = 0; dir1 < 4; dir1++) {
     enum aoc_direction opp1 = aoc_invert_dir(dir1);
@@ -222,7 +212,7 @@ static void get_candidates(const struct state neighbors[4], bool candidates[6]) 
         continue;
       }
 
-      candidates[dirs_to_trace(dir1, dir2)] = true;
+      set_valid_trace(candidates, dirs_to_trace(dir1, dir2), true);
     }
   }
 }
@@ -234,9 +224,7 @@ static void get_neighbors(struct state *states, int x, int y, int height, int wi
     if (aoc_point_in_limits(p, width, height)) {
       neighbors[d] = states[AOC_2D_IDX(p.x, p.y, width)];
     } else {
-      for (int i=0; i<6; i++) {
-        neighbors[d].valid_traces[i] = false;
-      }
+      clear_valid_traces(&neighbors[d].valid_traces);
     }
   }
 }
@@ -266,11 +254,9 @@ static bool resolve_locally(struct state *states, const char *board, int height,
         get_neighbors(states, i, j, height, width, neighbors);
 
         struct state next;
-        get_candidates(neighbors, next.valid_traces);
+        get_candidates(neighbors, &next.valid_traces);
 
-        for (int k = 0; k < 6; k++) {
-          next.valid_traces[k] &= current.valid_traces[k];
-        }
+        merge_valid_traces(&next.valid_traces, current.valid_traces);
 
         int next_count = state_count(next);
 
@@ -316,37 +302,6 @@ static void solution1(const char *input, char *const output) {
   snprintf(output, OUTPUT_BUFFER_SIZE, "%ld", res);
   free(board);
   free(states);
-}
-
-static void trace_to_dirs(enum trace trace, enum aoc_direction dirs[2]) {
-  switch (trace) {
-  case NS:
-    dirs[0] = AOC_DIRECTION_NORTH;
-    dirs[1] = AOC_DIRECTION_SOUTH;
-    break;
-  case EW:
-    dirs[0] = AOC_DIRECTION_EAST;
-    dirs[1] = AOC_DIRECTION_WEST;
-    break;
-  case SE:
-    dirs[0] = AOC_DIRECTION_SOUTH;
-    dirs[1] = AOC_DIRECTION_EAST;
-    break;
-  case SW:
-    dirs[0] = AOC_DIRECTION_SOUTH;
-    dirs[1] = AOC_DIRECTION_WEST;
-    break;
-  case NE:
-    dirs[0] = AOC_DIRECTION_NORTH;
-    dirs[1] = AOC_DIRECTION_EAST;
-    break;
-  case NW:
-    dirs[0] = AOC_DIRECTION_NORTH;
-    dirs[1] = AOC_DIRECTION_WEST;
-    break;
-  default:
-    FAIL("bad trace");
-  }
 }
 
 #define QUEUE_SIZE 2048
@@ -411,31 +366,26 @@ static bool could_become_one_big_loop(struct state *states, int height, int widt
     int idx = AOC_2D_IDX(p.x, p.y, width);
 
     struct state state = states[idx];
-    for (int t = 0; t < 6; t++) {
-      if (!state.valid_traces[t]) {
+    for (int d = 0; d < 4; d++) {
+      if (!state_might_point_dir(state, d)) {
         continue;
       }
 
-      enum aoc_direction dirs[2];
-      trace_to_dirs(t, dirs);
+      struct aoc_point n = aoc_point_move(p, d);
 
-      for (int d = 0; d < 2; d++) {
-        struct aoc_point n = aoc_point_move(p, dirs[d]);
+      ASSERT(n.x >= 0 && n.x < width && n.y >= 0 && n.y < height, "trace points outside grid");
 
-        ASSERT(n.x >= 0 && n.x < width && n.y >= 0 && n.y < height, "trace points outside grid");
+      int nidx = AOC_2D_IDX(n.x, n.y, width);
 
-        int nidx = AOC_2D_IDX(n.x, n.y, width);
+      ASSERT(state_count(states[nidx]) > 0, "trace points to blocked state");
 
-        ASSERT(state_count(states[nidx]) > 0, "trace points to blocked state");
-
-        if (reachable[nidx]) {
-          continue;
-        }
-
-        reachable[nidx] = true;
-        reachable_state_count += 1;
-        queue_push(&q, n);
+      if (reachable[nidx]) {
+        continue;
       }
+
+      reachable[nidx] = true;
+      reachable_state_count += 1;
+      queue_push(&q, n);
     }
   }
 
@@ -496,7 +446,7 @@ static bool resolve_globally(struct state *orig_states, char *board, int height,
     }
 
     bool has_underdeterminate_cells = false;
-    struct aoc_point best_cell;
+    struct aoc_point best_cell = {.x=-1, .y=-1};
     int best_cell_count = INT_MAX;
     for (int j = 0; j < height; j++) {
       for (int i = 0; i < width; i++) {
@@ -518,19 +468,21 @@ static bool resolve_globally(struct state *orig_states, char *board, int height,
     }
 
     if (has_underdeterminate_cells) {
+      ASSERT(best_cell.x >= 0 && best_cell.y >= 0, "no best cell?");
+
       int idx = AOC_2D_IDX(best_cell.x, best_cell.y, width);
       struct state current = states[idx];
 
-      for (int t = 0; t < 6; t++) {
-        if (current.valid_traces[t]) {
-          struct state next;
-          for (int tt = 0; tt < 6; tt++) {
-            next.valid_traces[tt] = t == tt;
-          }
+      unsigned remaining = current.valid_traces;
 
-          states[idx] = next;
-          stack_push(&stack, states, height, width);
-        }
+      while (remaining) {
+        struct state next;
+        next.valid_traces = remaining & -remaining;
+
+        remaining &= remaining - 1;
+
+        states[idx] = next;
+        stack_push(&stack, states, height, width);
       }
 
       free(states);
