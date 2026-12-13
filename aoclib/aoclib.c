@@ -2,6 +2,8 @@
 #include <ctype.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1030,6 +1032,85 @@ void *aoc_queue_pop(struct aoc_queue *q) {
   q->head++;
 
   return ptr;
+}
+
+static inline uint64_t splitmix64_hash(uint64_t x) {
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9UL;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebUL;
+    return x ^ (x >> 31);
+}
+
+void aoc_hashset_init(struct aoc_hashset *h, size_t capacity_exp) {
+  h->count = 0;
+  h->capacity_exp = capacity_exp;
+
+  size_t size = sizeof(*h->set) * ((size_t)1 << h->capacity_exp);
+  h->set = aoc_malloc(size);
+  memset(h->set, 0xFF, size);
+}
+
+void aoc_hashset_free(struct aoc_hashset *h) { free(h->set); }
+
+__attribute__((pure))
+static uint64_t *aoc_hashset_find(struct aoc_hashset *h, uint64_t val) {
+  uint64_t idx = splitmix64_hash(val);
+  size_t mask = ((size_t)1 << h->capacity_exp) - 1;
+
+  uint64_t *cell;
+  do {
+    idx &= mask;
+    cell = &h->set[idx];
+    idx++;
+  } while (*cell != val && *cell != UINT64_MAX);
+
+  return cell;
+}
+
+static void aoc_hashset_resize(struct aoc_hashset *h) {
+  size_t old_capacity_exp = h->capacity_exp;
+  size_t old_capacity = (size_t)1 << old_capacity_exp;
+  uint64_t *old_set = h->set;
+
+  aoc_hashset_init(h, old_capacity_exp + 1);
+
+  for (size_t i = 0; i < old_capacity; i++) {
+    uint64_t val = old_set[i];
+    if (val == UINT64_MAX) {
+      continue;
+    }
+
+    *aoc_hashset_find(h, val) = val;
+    h->count++;
+  }
+
+  free(old_set);
+}
+
+bool aoc_hashset_insert(struct aoc_hashset *h, uint64_t val) {
+  ASSERT(val != UINT64_MAX, "hash set reserves UINT64_MAX");
+
+  uint64_t *cell = aoc_hashset_find(h, val);
+  if (*cell != UINT64_MAX) {
+    return false;
+  }
+
+  h->count++;
+  *cell = val;
+
+  size_t capacity = (size_t)1 << h->capacity_exp;
+
+  // ~75% full
+  if (h->count >= capacity - (capacity >> 2)) {
+    aoc_hashset_resize(h);
+  }
+
+  return true;
+}
+
+bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val) {
+  ASSERT(val != UINT64_MAX, "hash set reserves UINT64_MAX");
+
+  return *aoc_hashset_find(h, val) == val;
 }
 
 #undef QUEUE_MASK

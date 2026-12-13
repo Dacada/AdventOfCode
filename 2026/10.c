@@ -183,88 +183,6 @@ static uint64_t move_state(uint64_t state, enum aoc_direction dir, int count, co
   return encode_state(points, count, local_width, local_bits);
 }
 
-struct visited_set {
-  uint64_t *set;
-  size_t capacity_exp;
-  size_t count;
-};
-
-static inline uint64_t visited_set_hash(uint64_t x) {
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9UL;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebUL;
-    return x ^ (x >> 31);
-}
-
-static void visited_set_init(struct visited_set *v, size_t capacity_exp) {
-  v->count = 0;
-  v->capacity_exp = capacity_exp;
-
-  size_t size = sizeof(*v->set) * (1UL << v->capacity_exp);
-  v->set = aoc_malloc(size);
-  memset(v->set, 0xFF, size);
-}
-
-static uint64_t *visited_set_find(struct visited_set *v, uint64_t val);
-static void visited_set_resize(struct visited_set *v) {
-  size_t old_capacity_exp = v->capacity_exp;
-  size_t old_capacity = 1UL << old_capacity_exp;
-  uint64_t *old_set = v->set;
-
-  visited_set_init(v, old_capacity_exp + 1);
-
-  for (size_t i = 0; i < old_capacity; i++) {
-    uint64_t val = old_set[i];
-    if (val != UINT64_MAX) {
-      *visited_set_find(v, val) = val;
-      v->count++;
-    }
-  }
-
-  free(old_set);
-}
-
-static void visited_set_free(struct visited_set *v) { free(v->set); }
-
-__attribute__((pure))
-static uint64_t *visited_set_find(struct visited_set *v, uint64_t val) {
-  uint64_t idx = visited_set_hash(val);
-  size_t mask = (1UL << v->capacity_exp) - 1;
-
-  uint64_t *cell;
-  do {
-    idx &= mask;
-    cell = &v->set[idx];
-    idx++;
-  } while (*cell != val && *cell != UINT64_MAX);
-
-  return cell;
-}
-
-static bool visited_set_insert(struct visited_set *v, uint64_t val) {
-  ASSERT(val != UINT64_MAX, "bad val");
-
-  uint64_t *cell = visited_set_find(v, val);
-  if (*cell != UINT64_MAX) {
-    return false;
-  }
-
-  v->count++;
-  *cell = val;
-
-  size_t capacity = 1UL << v->capacity_exp;
-  if (v->count >= capacity - (capacity >> 2)) {
-    visited_set_resize(v);
-  }
-
-  return true;
-}
-
-__attribute__((pure))
-static bool visited_set_contains(struct visited_set *v, uint64_t val) {
-  ASSERT(val != UINT64_MAX, "bad val");
-
-  return *visited_set_find(v, val) == val;
-}
 
 static int a_star(uint64_t start, uint64_t goal, int count, const int *distances, int local_width, int local_bits,
                   int width, int height) {
@@ -274,9 +192,9 @@ static int a_star(uint64_t start, uint64_t goal, int count, const int *distances
   struct aoc_heap *h = &heap;
   aoc_heap_init(h, sizeof(struct a_star_node), 1 << 15, a_star_cmp);
 
-  struct visited_set visited;
-  struct visited_set *v = &visited;
-  visited_set_init(v, 15);
+  struct aoc_hashset visited;
+  struct aoc_hashset *v = &visited;
+  aoc_hashset_init(v, 15);
 
   struct a_star_node node;
   node.g = 0;
@@ -296,20 +214,20 @@ static int a_star(uint64_t start, uint64_t goal, int count, const int *distances
     }
     iterations++;
 
-    if (!visited_set_insert(v, node.state)) {
+    if (!aoc_hashset_insert(v, node.state)) {
       continue;
     }
 
     if (node.state == goal) {
       aoc_heap_free(h);
-      visited_set_free(v);
+      aoc_hashset_free(v);
       return node.g;
     }
 
     for (int dir = 0; dir < 4; dir++) {
       uint64_t next = move_state(node.state, dir, count, distances, local_width, width, height, local_bits);
 
-      if (visited_set_contains(v, next)) {
+      if (aoc_hashset_contains(v, next)) {
         continue;
       }
 

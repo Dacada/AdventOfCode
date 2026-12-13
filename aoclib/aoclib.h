@@ -257,4 +257,21 @@ __attribute__((pure)) void *aoc_queue_at(struct aoc_queue *q, size_t idx);
 __attribute__((pure)) void *aoc_queue_peek(struct aoc_queue *q);
 void *aoc_queue_pop(struct aoc_queue *q);
 
+struct aoc_hashset {
+  uint64_t *set;
+  size_t capacity_exp;
+  size_t count;
+};
+
+// actual capacity = 1 << capacity_exp
+void aoc_hashset_init(struct aoc_hashset *h, size_t capacity_exp);
+
+void aoc_hashset_free(struct aoc_hashset *h);
+
+// returns whether insertion succeeds (false = val was already in set)
+// may resize set, which is a O(capacity) operation
+bool aoc_hashset_insert(struct aoc_hashset *h, uint64_t val);
+
+__attribute__((pure)) bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val);
+
 #endif
