@@ -1,15 +1,15 @@
 CC = gcc
 
 GENERIC_CFLAGS = -Iaoclib -Ilib -Wall -Wextra -Wformat -Wshadow -Wpointer-arith -Wcast-qual -Wmissing-prototypes -Werror -Wsuggest-attribute=pure -Wsuggest-attribute=const -Wsuggest-attribute=noreturn -Wsuggest-attribute=format -Wsuggest-attribute=cold -Wsuggest-attribute=malloc -std=c17
-CFLAGS = $(GENERIC_CFLAGS) -Ofast -march=native
+CFLAGS = $(GENERIC_CFLAGS) -Ofast -march=native -flto
 DEBUG_CFLAGS = $(GENERIC_CFLAGS) -Og -g -DDEBUG -fsanitize=address -fsanitize=undefined
 GDB_CFLAGS = $(GENERIC_CFLAGS) -Og -g -DDEBUG
-PROFILE_CFLAGS = $(GENERIC_CFLAGS) -O2 -g -fno-omit-frame-pointer
+PROFILE_CFLAGS = $(CFLAGS) -g -fno-omit-frame-pointer
 
-LDFLAGS = -Ofast
+LDFLAGS = -Ofast -flto
 DEBUG_LDFLAGS = -Og -g -fsanitize=address -fsanitize=undefined
 GDB_LDFLAGS = -Og -g
-PROFILE_LDFLAGS = -O2 -g -fno-omit-frame-pointer
+PROFILE_LDFLAGS = $(LDFLAGS) -g -fno-omit-frame-pointer
 
 LDLIBS =
 
