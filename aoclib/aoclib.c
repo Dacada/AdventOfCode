@@ -74,16 +74,23 @@ void aoc_dynarr_init(struct aoc_dynarr *arr, size_t size, int cap) {
 
 void aoc_dynarr_free(struct aoc_dynarr *arr) { free(arr->data); }
 
+void aoc_dynarr_ensure_capacity(struct aoc_dynarr *arr, int cap) {
+  if (arr->cap >= cap) {
+    return;
+  }
+
+  do {
+    arr->cap *= 2;
+  } while (arr->cap < cap);
+
+  arr->data = aoc_realloc(arr->data, arr->cap * arr->size);
+}
+
 void *aoc_dynarr_grow(struct aoc_dynarr *arr, int amount) {
   int oldlen = arr->len;
   arr->len += amount;
 
-  if (arr->len > arr->cap) {
-    do {
-      arr->cap *= 2;
-    } while (arr->len > arr->cap);
-    arr->data = aoc_realloc(arr->data, arr->cap * arr->size);
-  }
+  aoc_dynarr_ensure_capacity(arr, arr->len);
 
   return (char *)arr->data + (arr->size * oldlen);
 }
@@ -105,7 +112,7 @@ bool aoc_sorted_dynarr_try_get_const(const struct aoc_dynarr *arr, const void *k
 
   const void *entry = (const unsigned char *)arr->data + arr->size * idx;
 
-  if (cmp(entry, key) != 0) {
+  if (cmp(key, entry) != 0) {
     return false;
   }
 
@@ -126,7 +133,7 @@ bool aoc_sorted_dynarr_get_or_insert(struct aoc_dynarr *arr, const void *key, vo
 
   void *entry = (unsigned char *)arr->data + arr->size * idx;
 
-  if (cmp(entry, key) == 0) {
+  if (cmp(key, entry) == 0) {
     *value = entry;
     return true;
   }

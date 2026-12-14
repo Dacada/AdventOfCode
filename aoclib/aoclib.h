@@ -82,6 +82,10 @@ void *aoc_dynarr_grow(struct aoc_dynarr *arr, int amount);
 // does not change the memory allocation of the array.)
 void *aoc_dynarr_shrink(struct aoc_dynarr *arr, int amount);
 
+// Ensures the underlying capacity of dynarr is at least the given amount. Does
+// not modify the logical length of the array.
+void aoc_dynarr_ensure_capacity(struct aoc_dynarr *arr, int cap);
+
 // Remove every element from the array but keep memory reserved
 void aoc_dynarr_truncate(struct aoc_dynarr *arr);
 

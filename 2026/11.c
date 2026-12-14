@@ -160,28 +160,46 @@ static void condition(struct range acc, struct instruction instr, struct range *
   second->to = acc.to;
 }
 
+static int range_lower_bound_cmp(const void *key, const void *elem) {
+  const struct range *acc = key;
+  const struct range *candidate = elem;
+  return (acc->from > candidate->to) - (acc->from < candidate->to);
+}
+
 static void add_to_set(struct aoc_dynarr *set, struct range acc) {
   if (acc.from == acc.to) {
     return;
   }
 
-  for (int i = 0; i < set->len;) {
-    struct range candidate = AOC_DYNARR_IDX(*set, i, struct range);
+  size_t i = aoc_lower_bound(&acc, set->data, set->len, sizeof(struct range), range_lower_bound_cmp);
 
-    if (candidate.to < acc.from || acc.to < candidate.from) {
-      i++;
-      continue;
+  size_t j = i;
+
+  while (j < (size_t)set->len) {
+    struct range candidate = AOC_DYNARR_IDX(*set, j, struct range);
+
+    if (candidate.from > acc.to) {
+      break;
     }
 
     acc.from = AOC_MIN(acc.from, candidate.from);
     acc.to = AOC_MAX(acc.to, candidate.to);
 
-    AOC_DYNARR_IDX(*set, i, struct range) = AOC_DYNARR_IDX(*set, set->len-1, struct range);
-
-    set->len--;
+    j++;
   }
 
-  *(struct range *)aoc_dynarr_grow(set, 1) = acc;
+  size_t old_len = set->len;
+  size_t new_len = old_len - (j - i) + 1;
+
+  aoc_dynarr_ensure_capacity(set, new_len);
+
+  if (j < old_len && j != i + 1) {
+    struct range *ranges = set->data;
+    memmove(ranges + i + 1, ranges + j, (old_len - j) * sizeof(*ranges));
+  }
+
+  set->len = new_len;
+  AOC_DYNARR_IDX(*set, i, struct range) = acc;
 }
 
 static void deduce(struct aoc_dynarr *set, struct instruction instr, struct aoc_dynarr *scratch) {
