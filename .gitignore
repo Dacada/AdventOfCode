@@ -1,6 +1,7 @@
 .cache
 session.txt
 *.o
+*.a
 *.clang_complete
 .venv
 .env

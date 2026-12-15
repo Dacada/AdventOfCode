@@ -279,4 +279,9 @@ bool aoc_hashset_insert(struct aoc_hashset *h, uint64_t val);
 
 __attribute__((pure)) bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val);
 
+// see md5.zig for definitions
+void aoc_md5_initialize(uint32_t state[4]);
+bool aoc_md5_prepare(uint32_t block[16], const uint8_t *data, size_t len); // returns false on failure (data too large)
+void aoc_md5_compress(uint32_t state[4], const uint32_t block[16]);
+
 #endif
