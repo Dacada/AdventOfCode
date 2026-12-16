@@ -1,5 +1,4 @@
 const std = @import("std");
-const builtin = @import("builtin");
 
 fn VectorizedMD5(p_lanes: comptime_int) type {
     return struct {
@@ -69,7 +68,6 @@ fn VectorizedMD5(p_lanes: comptime_int) type {
             }.step;
         }
 
-        const transforms: [4]Transform = .{ F, G, H, I };
         const steps: [4]Step = .{ makeStep(F), makeStep(G), makeStep(H), makeStep(I) };
 
         fn initialize() State {

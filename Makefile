@@ -76,10 +76,6 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 	$(CC) $(PROFILE_CFLAGS) -c $< -o $@
 
 
-2016/5_rel: LDLIBS = -lmd
-2016/5_dbg: LDLIBS = -lmd -lncurses
-2016/5_gdb: LDLIBS = -lmd -lncurses
-
 2016/14_rel: LDLIBS = -lmd
 2016/14_dbg: LDLIBS = -lmd
 2016/14_gdb: LDLIBS = -lmd
