@@ -20,31 +20,52 @@ static size_t write_int(uint8_t *buf, unsigned long val) {
   return len;
 }
 
+static inline void write_byte(uint32_t block[16][AOC_MD5_SIMD_LANES], size_t lane, size_t pos, uint8_t byte) {
+  ((uint8_t *)&block[pos / 4][lane])[pos % 4] = byte;
+}
+
 static void solution(const char *const input, char *const output, const uint8_t digest2_val) {
+  uint32_t mask = 0x00FFFFFFu ^ ((uint32_t)digest2_val << 16);
   size_t len = strlen(input) - 1;
 
-  uint32_t md5_block[16];
-  bool success = aoc_md5_prepare(md5_block, (const uint8_t *)input, len);
+  const uint8_t *inputs[AOC_MD5_SIMD_LANES];
+  size_t lens[AOC_MD5_SIMD_LANES];
+  for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {
+    inputs[i] = (const uint8_t *)input;
+    lens[i] = len;
+  }
+
+  uint32_t md5_block[16][AOC_MD5_SIMD_LANES];
+  bool success = aoc_md5_prepare_vec(md5_block, inputs, lens);
   ASSERT(success, "input too long");
 
-  uint8_t *md5_block_as_bytes = (uint8_t*)md5_block;
+  unsigned long result = 0;
+  for (unsigned long num = 0;; num += AOC_MD5_SIMD_LANES) {
+    for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {
+      uint8_t buf[32];
+      size_t numlen = write_int(buf, num + i);
 
-  unsigned long result;
-  for (result = 0;; result++) {
-    size_t numlen = write_int(md5_block_as_bytes + len, result);
-    md5_block_as_bytes[len + numlen] = 0x80;
-    md5_block[14] = (len + numlen) * 8;
+      for (size_t j = 0; j < numlen; j++) {
+        write_byte(md5_block, i, len + j, buf[j]);
+      }
 
-    uint32_t md5_state[4];
-    aoc_md5_initialize(md5_state);
-    aoc_md5_compress(md5_state, md5_block);
+      write_byte(md5_block, i, len + numlen, 0x80);
+      md5_block[14][i] = (len + numlen) * 8;
+    }
 
-    const uint8_t *digest = (const uint8_t *)md5_state;
-    if (digest[0] == 0 && digest[1] == 0 && digest[2] <= digest2_val) {
-      break;
+    uint32_t md5_state[4][AOC_MD5_SIMD_LANES];
+    aoc_md5_initialize_vec(md5_state);
+    aoc_md5_compress_vec(md5_state, md5_block);
+
+    for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {
+      if ((md5_state[0][i] & mask) == 0) {
+        result = num + i;
+        goto done;
+      }
     }
   }
 
+ done:
   sprintf(output, "%lu", result);
 }
 
