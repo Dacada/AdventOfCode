@@ -76,54 +76,19 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 	$(CC) $(PROFILE_CFLAGS) -c $< -o $@
 
 
-2016/17_rel: LDLIBS = -lmd
-2016/17_dbg: LDLIBS = -lmd
-2016/17_gdb: LDLIBS = -lmd
-
-2016/19_rel: LDLIBS = -lm
-2016/19_dbg: LDLIBS = -lm
-2016/19_gdb: LDLIBS = -lm
+2016/17_%: LDLIBS += -lmd
+2016/19_%: LDLIBS += -lm
+2019/13_dbg 2019/13_gdb: LDLIBS += -lncurses
+2020/20_%: LDLIBS += -lm
+2021/7_%: LDLIBS += -lm
 
 
-2019/13_rel: 2019/intcode_rel.o
-2019/13_dbg: LDLIBS = -lncurses
-2019/13_dbg: 2019/intcode_dbg.o
-2019/13_gdb: LDLIBS = -lncurses
-2019/13_gdb: 2019/intcode_gdb.o
+INTCODE := $(addprefix 2019/,13 15 17 19 21 23 25)
 
-2019/15_rel: 2019/intcode_rel.o
-2019/15_dbg: 2019/intcode_dbg.o
-2019/15_gdb: 2019/intcode_gdb.o
-
-2019/17_rel: 2019/intcode_rel.o
-2019/17_dbg: 2019/intcode_dbg.o
-2019/17_gdb: 2019/intcode_gdb.o
-
-2019/19_rel: 2019/intcode_rel.o
-2019/19_dbg: 2019/intcode_dbg.o
-2019/19_gdb: 2019/intcode_gdb.o
-
-2019/21_rel: 2019/intcode_rel.o
-2019/21_dbg: 2019/intcode_dbg.o
-2019/21_gdb: 2019/intcode_gdb.o
-
-2019/23_rel: 2019/intcode_rel.o
-2019/23_dbg: 2019/intcode_dbg.o
-2019/23_gdb: 2019/intcode_gdb.o
-
-2019/25_rel: 2019/intcode_rel.o
-2019/25_dbg: 2019/intcode_dbg.o
-2019/25_gdb: 2019/intcode_gdb.o
-
-
-2020/20_rel: LDLIBS = -lm
-2020/20_dbg: LDLIBS = -lm
-2020/20_gdb: LDLIBS = -lm
-
-
-2021/7_rel: LDLIBS = -lm
-2021/7_dbg: LDLIBS = -lm
-2021/7_gdb: LDLIBS = -lm
+$(addsuffix _rel,$(INTCODE)): 2019/intcode_rel.o
+$(addsuffix _dbg,$(INTCODE)): 2019/intcode_dbg.o
+$(addsuffix _gdb,$(INTCODE)): 2019/intcode_gdb.o
+$(addsuffix _prf,$(INTCODE)): 2019/intcode_prf.o
 
 
 %_rel: %_rel.o aoclib/aoclib_rel.a
