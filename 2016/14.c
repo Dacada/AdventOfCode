@@ -1,9 +1,8 @@
 #include <aoclib.h>
-#include <bsd/md5.h>
 #include <stdio.h>
 #include <string.h>
 
-#define HASHES 1000
+#define HASHES 1024
 
 #define hexidx(c) (((c) <= '9') ? ((c) - '0') : ((c) - 'a' + 10))
 
@@ -34,134 +33,149 @@ static size_t num2str(size_t num, uint8_t *const str) {
   return len;
 }
 
-static void hash_first(size_t idx, const unsigned char *const salt, size_t salt_len, char *digest) {
-  MD5_CTX ctx;
-  MD5Init(&ctx);
-  MD5Update(&ctx, salt, salt_len);
+static void hash1(size_t idx, uint8_t *const salts[AOC_MD5_SIMD_LANES], size_t salt_len,
+                       char digests[32][AOC_MD5_SIMD_LANES]) {
+  size_t lens[AOC_MD5_SIMD_LANES];
+  for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {
+    size_t numlen = num2str(idx + i, salts[i] + salt_len);
+    lens[i] = salt_len + numlen;
+  }
 
-  unsigned char buff[16];
-  size_t len = num2str(idx, buff);
-  MD5Update(&ctx, buff, len);
+  uint32_t md5_block[16][AOC_MD5_SIMD_LANES];
+  bool success = aoc_md5_prepare_vec(md5_block, (const uint8_t *const *)salts, lens);
+  ASSERT(success, "input too long");
 
-  MD5End(&ctx, digest);
+  uint32_t md5_state[4][AOC_MD5_SIMD_LANES];
+  aoc_md5_initialize_vec(md5_state);
+  aoc_md5_compress_vec(md5_state, md5_block);
+
+  aoc_md5_digest_vec(digests, md5_state);
 }
 
-static void hash_second(size_t idx, const unsigned char *const salt, size_t salt_len, char *digest) {
-  hash_first(idx, salt, salt_len, digest);
+static void hash2(size_t idx, uint8_t *const salts[AOC_MD5_SIMD_LANES], size_t salt_len,
+                        char digests[32][AOC_MD5_SIMD_LANES]) {
+  size_t lens[AOC_MD5_SIMD_LANES];
+  for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {
+    size_t numlen = num2str(idx + i, salts[i] + salt_len);
+    lens[i] = salt_len + numlen;
+  }
+
+  uint32_t md5_block[16][AOC_MD5_SIMD_LANES];
+  bool success = aoc_md5_prepare_vec(md5_block, (const uint8_t *const *)salts, lens);
+  ASSERT(success, "input too long");
+
+  uint32_t md5_state[4][AOC_MD5_SIMD_LANES];
 
   for (int i = 0; i < 2016; i++) {
-    MD5_CTX ctx;
-    MD5Init(&ctx);
-    MD5Update(&ctx, (unsigned char *)digest, MD5_DIGEST_STRING_LENGTH - 1);
-    MD5End(&ctx, digest);
+    aoc_md5_initialize_vec(md5_state);
+    aoc_md5_compress_vec(md5_state, md5_block);
+    aoc_md5_prepare_rehash_vec(md5_block, md5_state);
+  }
+
+  aoc_md5_initialize_vec(md5_state);
+  aoc_md5_compress_vec(md5_state, md5_block);
+
+  aoc_md5_digest_vec(digests, md5_state);
+}
+
+static void set_idxinfo(struct idxinfo *const info,
+                        const char *hex) {
+  *info = (struct idxinfo){0};
+
+  char prev = '\0';
+  unsigned run = 0;
+
+  for (size_t i = 0; i < 32; i++) {
+    char c = hex[i];
+
+    if (c == prev) {
+      run++;
+    } else {
+      prev = c;
+      run = 1;
+    }
+
+    if (run == 3 && info->first_triple == '\0') {
+      info->first_triple = c;
+    }
+
+    if (run == 5) {
+      info->has_quintuple[hexidx(c)] = true;
+    }
   }
 }
 
-static void set_idxinfo(struct idxinfo *const idxinfo, const char *hex) {
-  enum {
-    TRIPLET_SINGLE,
-    TRIPLET_PAIR,
-    TRIPLET_FOUND,
-  } triplet_state = TRIPLET_SINGLE;
-  char triplet_char = '\0';
-
-  enum {
-    QUINTUPLET_NONE,
-    QUINTUPLET_SINGLE,
-    QUINTUPLET_PAIR,
-    QUINTUPLET_TRIPLE,
-    QUINTUPLET_QUADRUPLE,
-    QUINTUPLET_FOUND,
-  } quintuplet_states[16];
-  for (int i = 0; i < 16; i++) {
-    quintuplet_states[i] = QUINTUPLET_NONE;
-  }
-
-  while (*hex != '\0') {
-    char c = *hex;
-
-    if (triplet_state != TRIPLET_FOUND) {
-      if (c == triplet_char) {
-        triplet_state++;
-      } else {
-        triplet_char = c;
-        triplet_state = TRIPLET_SINGLE;
-      }
-    }
-
-    unsigned j = hexidx(c);
-    for (unsigned i = 0; i < 16; i++) {
-      if (quintuplet_states[i] != QUINTUPLET_FOUND) {
-        if (i == j) {
-          quintuplet_states[i]++;
-        } else {
-          quintuplet_states[i] = QUINTUPLET_NONE;
-        }
-      }
-    }
-
-    hex++;
-  }
-
-  if (triplet_state == TRIPLET_FOUND) {
-    idxinfo->first_triple = triplet_char;
-  } else {
-    idxinfo->first_triple = '\0';
-  }
-
-  for (int i = 0; i < 16; i++) {
-    idxinfo->has_quintuple[i] = quintuplet_states[i] == QUINTUPLET_FOUND;
-  }
-}
-
-static bool iskey(const struct idxinfo *const candidate, const struct idxinfo *const searchspace) {
+static bool iskey(const struct idxinfo *const candidate, const struct idxinfo *const searchspace, size_t first) {
   char c = candidate->first_triple;
   if (c == '\0') {
     return false;
   }
 
   unsigned j = hexidx(c);
-  for (size_t i = 0; i < HASHES; i++) {
-    if (searchspace[i].has_quintuple[j]) {
+  for (size_t i = 0; i < 1000; i++) {
+    if (searchspace[(first + i) % HASHES].has_quintuple[j]) {
       return true;
     }
   }
   return false;
 }
 
-static void solution(const char *const input, char *const output,
-                     void (*hash)(size_t, const unsigned char *, size_t, char *)) {
-  char digest[MD5_DIGEST_STRING_LENGTH];
-
-  const unsigned char *salt = (const unsigned char *)input;
-  size_t salt_len = strlen(input) - 1;
-
-  static struct idxinfoqueue hashinfo;
-  for (int i = 0; i < 1000; i++) {
-    hash(i, salt, salt_len, digest);
-    set_idxinfo(hashinfo.elements + i, digest);
+#define SOLUTION(n)                                                                                                    \
+  static void solution##n(const char *const input, char *const output) {                                               \
+    char digests[32][AOC_MD5_SIMD_LANES];                                                                              \
+                                                                                                                       \
+    size_t salt_len = strlen(input) - 1;                                                                               \
+                                                                                                                       \
+    static uint8_t salts_data[AOC_MD5_SIMD_LANES][64];                                                                 \
+    uint8_t *salts[AOC_MD5_SIMD_LANES];                                                                                \
+    for (int i = 0; i < AOC_MD5_SIMD_LANES; i++) {                                                                     \
+      salts[i] = salts_data[i];                                                                                        \
+      memcpy(salts_data[i], input, salt_len);                                                                          \
+    }                                                                                                                  \
+                                                                                                                       \
+    static struct idxinfoqueue hashinfo;                                                                               \
+    for (int i = 0; i < HASHES; i += AOC_MD5_SIMD_LANES) {                                                             \
+      hash##n(i, salts, salt_len, digests);                                                                            \
+      for (int j = 0; j < AOC_MD5_SIMD_LANES; j++) {                                                                   \
+        char digest[32];                                                                                               \
+        for (int k = 0; k < 32; k++) {                                                                                 \
+          digest[k] = digests[k][j];                                                                                   \
+        }                                                                                                              \
+        set_idxinfo(hashinfo.elements + i + j, digest);                                                                \
+      }                                                                                                                \
+    }                                                                                                                  \
+                                                                                                                       \
+    unsigned count = 0;                                                                                                \
+                                                                                                                       \
+    for (size_t i = 0;; i += AOC_MD5_SIMD_LANES) {                                                                     \
+      hash##n(i + HASHES, salts, salt_len, digests);                                                                   \
+                                                                                                                       \
+      for (int j = 0; j < AOC_MD5_SIMD_LANES; j++) {                                                                   \
+        struct idxinfo info = hashinfo.elements[hashinfo.first];                                                       \
+                                                                                                                       \
+        char digest[32];                                                                                               \
+        for (int k = 0; k < 32; k++) {                                                                                 \
+          digest[k] = digests[k][j];                                                                                   \
+        }                                                                                                              \
+                                                                                                                       \
+        set_idxinfo(hashinfo.elements + hashinfo.first, digest);                                                       \
+        hashinfo.first = (hashinfo.first + 1) % HASHES;                                                                \
+                                                                                                                       \
+        if (iskey(&info, hashinfo.elements, hashinfo.first)) {                                                         \
+          count++;                                                                                                     \
+          DBG("%lu is key (%u/64)", i + j, count);                                                                     \
+                                                                                                                       \
+          if (count == 64) {                                                                                           \
+            snprintf(output, OUTPUT_BUFFER_SIZE, "%zu", i + j);                                                        \
+            return;                                                                                                    \
+          }                                                                                                            \
+        }                                                                                                              \
+      }                                                                                                                \
+    }                                                                                                                  \
   }
 
-  size_t i;
-  unsigned count = 0;
-  for (i = 0; count < 64; i++) {
-    struct idxinfo info = hashinfo.elements[hashinfo.first];
 
-    hash(i + HASHES, salt, salt_len, digest);
-    set_idxinfo(hashinfo.elements + hashinfo.first, digest);
-    hashinfo.first = (hashinfo.first + 1) % HASHES;
-
-    if (iskey(&info, hashinfo.elements)) {
-      DBG("%lu is key (%u/64)", i, count);
-      count++;
-    }
-  }
-
-  snprintf(output, OUTPUT_BUFFER_SIZE, "%lu", i - 1);
-}
-
-static void solution1(const char *const input, char *const output) { solution(input, output, hash_first); }
-
-static void solution2(const char *const input, char *const output) { solution(input, output, hash_second); }
+SOLUTION(1)
+SOLUTION(2)
 
 int main(int argc, char *argv[]) { return aoc_run(argc, argv, solution1, solution2); }
