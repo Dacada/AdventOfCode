@@ -285,13 +285,18 @@ __attribute__((pure)) bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t 
 void aoc_md5_initialize(uint32_t state[4]);
 bool aoc_md5_prepare(uint32_t block[16], const uint8_t *data, size_t len); // returns false on failure (data too large)
 void aoc_md5_compress(uint32_t state[4], const uint32_t block[16]);
+void aoc_md5_digest(char digest[32], const uint32_t state[4]);
+void aoc_md5_prepare_rehash(uint32_t block[16], const uint32_t state[4]);
 
 // vectorized
 #define MAKE_VECTORIZED(n)                                                                                             \
   void aoc_md5_##n##_initialize(uint32_t state[4][n]);                                                                 \
   bool aoc_md5_##n##_prepare(uint32_t block[16][n], const uint8_t *const data[n], size_t len[n]);                      \
-  void aoc_md5_##n##_compress(uint32_t state[4][n], const uint32_t block[16][n]);
+  void aoc_md5_##n##_compress(uint32_t state[4][n], const uint32_t block[16][n]);                                      \
+  void aoc_md5_##n##_digest(char digest[32][n], const uint32_t state[4][n]);                                           \
+  void aoc_md5_##n##_prepare_rehash(uint32_t[16][n], const uint32_t state[4][n]);
 
+MAKE_VECTORIZED(1)
 MAKE_VECTORIZED(4)
 MAKE_VECTORIZED(8)
 MAKE_VECTORIZED(16)
@@ -304,6 +309,8 @@ MAKE_VECTORIZED(16)
 #define AOC_MD5_SIMD_LANES 8
 #elif defined(__SSE2__) || defined(__ARM_NEON) || defined(__wasm_simd128__)
 #define AOC_MD5_SIMD_LANES 4
+#else
+#define AOC_MD5_SIMD_LANES 1
 #endif
 
 #ifdef AOC_MD5_SIMD_LANES
@@ -314,6 +321,8 @@ MAKE_VECTORIZED(16)
 #define aoc_md5_initialize_vec _AOC_MD5_CONCAT(aoc_md5_, AOC_MD5_SIMD_LANES, _initialize)
 #define aoc_md5_prepare_vec _AOC_MD5_CONCAT(aoc_md5_, AOC_MD5_SIMD_LANES, _prepare)
 #define aoc_md5_compress_vec _AOC_MD5_CONCAT(aoc_md5_, AOC_MD5_SIMD_LANES, _compress)
+#define aoc_md5_digest_vec _AOC_MD5_CONCAT(aoc_md5_, AOC_MD5_SIMD_LANES, _digest)
+#define aoc_md5_prepare_rehash_vec _AOC_MD5_CONCAT(aoc_md5_, AOC_MD5_SIMD_LANES, _prepare_rehash)
 
 #endif
 
