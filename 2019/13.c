@@ -1,15 +1,6 @@
-#ifdef DEBUG
-#define _DEFAULT_SOURCE
-#endif
-
 #include "intcode.h"
 #include <aoclib.h>
 #include <stdio.h>
-
-#ifdef DEBUG
-#include <ncurses.h>
-#include <unistd.h>
-#endif
 
 enum tile { EMPTY, WALL, BLOCK, HPADDLE, BALL };
 
@@ -41,24 +32,10 @@ static void solution1(const char *const input, char *const output) {
   machine_free(&machine);
 }
 
-#ifdef DEBUG
-static void endwin_wrapper(void) { endwin(); }
-#endif
-
 static void solution2(const char *const input, char *const output) {
   struct IntCodeMachine machine;
   machine_init(&machine, input);
   machine.program[0] = 2;
-
-#ifdef DEBUG
-  initscr();
-  atexit(endwin_wrapper);
-  noecho();
-  raw();
-  nodelay(stdscr, true);
-  keypad(stdscr, true);
-  curs_set(0);
-#endif
 
   bool blocks[50][50];
   for (int j = 0; j < 50; j++) {
@@ -87,10 +64,6 @@ static void solution2(const char *const input, char *const output) {
     if (x == -1 && y == 0) {
       score = t;
 
-#ifdef DEBUG
-      mvprintw(1, 50, "Score: %ld", score);
-#endif
-
       if (count <= 0 && firstblock) {
         break;
       }
@@ -100,16 +73,8 @@ static void solution2(const char *const input, char *const output) {
 
     if (tile == BALL) {
       ballx = x;
-
-#ifdef DEBUG
-      mvprintw(3, 50, "Ball X: %d      ", ballx);
-#endif
     } else if (tile == HPADDLE) {
       paddlex = x;
-
-#ifdef DEBUG
-      mvprintw(4, 50, "Paddle X: %d    ", paddlex);
-#endif
     }
 
     if (tile == BLOCK) {
@@ -117,19 +82,11 @@ static void solution2(const char *const input, char *const output) {
       if (x > -1 && !blocks[y][x]) {
         blocks[y][x] = true;
         count++;
-
-#ifdef DEBUG
-        mvprintw(6, 50, "Blocks: %d    ", count);
-#endif
       }
     } else {
       if (x > -1 && blocks[y][x]) {
         blocks[y][x] = false;
         count--;
-
-#ifdef DEBUG
-        mvprintw(6, 50, "Blocks: %d    ", count);
-#endif
       }
     }
 
@@ -147,36 +104,6 @@ static void solution2(const char *const input, char *const output) {
       }
     }
 
-#ifdef DEBUG
-    char c;
-    switch (tile) {
-    case EMPTY:
-      c = ' ';
-      break;
-    case WALL:
-      c = '#';
-      break;
-    case BLOCK:
-      c = '$';
-      break;
-    case HPADDLE:
-      c = '_';
-      break;
-    case BALL:
-      c = '*';
-      break;
-    default:
-      c = '?';
-      break;
-    }
-    mvaddch(y, x, c);
-    refresh();
-
-    if (c == '*' || c == '_') {
-      usleep(20000);
-    }
-#endif
-
     machine_run(&machine);
     if (!machine.has_output && !machine.has_input) {
       machine_send_input(&machine, joystick);
@@ -185,9 +112,6 @@ static void solution2(const char *const input, char *const output) {
     }
   }
 
-#ifdef DEBUG
-  endwin();
-#endif
   snprintf(output, OUTPUT_BUFFER_SIZE, "%ld", score);
   machine_free(&machine);
 }

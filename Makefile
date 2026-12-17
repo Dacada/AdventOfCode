@@ -78,7 +78,6 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 
 2016/17_%: LDLIBS += -lmd
 2016/19_%: LDLIBS += -lm
-2019/13_dbg 2019/13_gdb: LDLIBS += -lncurses
 2020/20_%: LDLIBS += -lm
 2021/7_%: LDLIBS += -lm
 
