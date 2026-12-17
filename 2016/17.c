@@ -1,7 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
-
 #include <aoclib.h>
-#include <bsd/md5.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,15 +13,15 @@ static size_t strlen_noeol(const char *const input) {
 }
 
 struct state {
-  MD5_CTX hash;
+  struct aoc_md5_streaming_context hash;
   int x, y;
   char *path;
   size_t pathlen;
 };
 
 static void sinit(struct state *const s, const char *const input) {
-  MD5Init(&s->hash);
-  MD5Update(&s->hash, (const uint8_t *)input, strlen_noeol(input));
+  aoc_md5_streaming_context_init(&s->hash);
+  aoc_md5_streaming_context_update(&s->hash, (const uint8_t *)input, strlen_noeol(input));
   s->x = 0;
   s->y = 3;
   s->pathlen = 0;
@@ -99,7 +96,8 @@ static char dirupdate(int dir, struct state *const s) {
 
 static void copy_state_and_get_digest(const struct state *const src, struct state *const dst, uint8_t *digest) {
   *dst = *src;
-  MD5Final(digest, &dst->hash);
+  aoc_md5_streaming_context_finalize(&dst->hash);
+  memcpy(digest, dst->hash.state, 16);
   dst->hash = src->hash;
 }
 
@@ -108,7 +106,7 @@ static void update_path(struct state *const current, const struct state *const p
   strncpy(current->path, previous->path, previous->pathlen);
   current->path[previous->pathlen] = direction;
   current->pathlen = previous->pathlen + 1;
-  MD5Update(&current->hash, (uint8_t *)&direction, 1);
+  aoc_md5_streaming_context_update(&current->hash, (uint8_t *)&direction, 1);
 }
 
 static void solution1(const char *const input, char *const output) {
@@ -123,7 +121,7 @@ static void solution1(const char *const input, char *const output) {
     s = qpop(&q);
 
     struct state prev_s;
-    uint8_t digest[MD5_DIGEST_LENGTH];
+    uint8_t digest[16];
     copy_state_and_get_digest(s, &prev_s, digest);
 
     for (int dir = 0; dir < 4; dir++) {
@@ -170,7 +168,7 @@ static void solution2(const char *const input, char *const output) {
     s = qpop(&q);
 
     struct state prev_s;
-    uint8_t digest[MD5_DIGEST_LENGTH];
+    uint8_t digest[16];
     copy_state_and_get_digest(s, &prev_s, digest);
 
     for (int dir = 0; dir < 4; dir++) {

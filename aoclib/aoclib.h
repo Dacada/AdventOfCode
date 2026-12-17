@@ -326,4 +326,14 @@ MAKE_VECTORIZED(16)
 
 #endif
 
+struct aoc_md5_streaming_context {
+  uint32_t state[4];
+  uint8_t buffer[64];
+  uint64_t length;
+};
+
+void aoc_md5_streaming_context_init(struct aoc_md5_streaming_context *ctx);
+void aoc_md5_streaming_context_update(struct aoc_md5_streaming_context *ctx, const uint8_t *data, size_t len);
+void aoc_md5_streaming_context_finalize(struct aoc_md5_streaming_context *ctx);
+
 #endif /* _AOCLIB_H */

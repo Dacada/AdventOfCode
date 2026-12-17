@@ -1124,3 +1124,80 @@ bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val) {
 
   return *aoc_hashset_find(h, val) == val;
 }
+
+static void aoc_md5_compress_bytes(uint32_t state[4], const uint8_t bytes[64]) {
+  uint32_t block[16];
+
+  for (size_t i = 0; i < 16; i++) {
+    const uint8_t *p = bytes + i * 4;
+    block[i] = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+  }
+
+  aoc_md5_compress(state, block);
+}
+
+void aoc_md5_streaming_context_init(struct aoc_md5_streaming_context *ctx) {
+  aoc_md5_initialize(ctx->state);
+  ctx->length = 0;
+}
+
+void aoc_md5_streaming_context_update(struct aoc_md5_streaming_context *ctx, const uint8_t *data, size_t len) {
+  if (len == 0) {
+    return;
+  }
+
+  size_t used = ctx->length % 64;
+  ctx->length += len;
+
+  if (used != 0) {
+    size_t remains = 64 - used;
+
+    size_t to_add;
+    if (remains > len) {
+      to_add = len;
+    } else {
+      to_add = remains;
+    }
+
+    memcpy(ctx->buffer + used, data, to_add);
+
+    used += to_add;
+    data += to_add;
+    len -= to_add;
+
+    if (used < 64) {
+      return;
+    }
+
+    aoc_md5_compress_bytes(ctx->state, ctx->buffer);
+  }
+
+  while (len >= 64) {
+    aoc_md5_compress_bytes(ctx->state, data);
+    data += 64;
+    len -= 64;
+  }
+
+  if (len != 0) {
+    memcpy(ctx->buffer, data, len);
+  }
+}
+
+void aoc_md5_streaming_context_finalize(struct aoc_md5_streaming_context *ctx) {
+  size_t used = ctx->length % 64;
+  uint64_t bits = (uint64_t)ctx->length * 8;
+
+  ctx->buffer[used++] = 0x80;
+  memset(ctx->buffer + used, 0, 64 - used);
+
+  if (used > 56) {
+    aoc_md5_compress_bytes(ctx->state, ctx->buffer);
+    memset(ctx->buffer, 0, sizeof(ctx->buffer));
+  }
+
+  for (size_t i = 0; i < 8; i++) {
+    ctx->buffer[56 + i] = (uint8_t)(bits >> (i * 8));
+  }
+
+  aoc_md5_compress_bytes(ctx->state, ctx->buffer);
+}
