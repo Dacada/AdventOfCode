@@ -1,6 +1,7 @@
 #include <aoclib.h>
 #include <ctype.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -211,13 +212,15 @@ static void remove_useless_valves(int **distances, int **distances_for_aa, int *
   *length = new_len;
 }
 
+__attribute__((pure))
 static int best_path(int len, const int *flow_rates, const int *distances, int minutes, int current,
-                     const bool *open_valves) {
+                     uint64_t open_valves) {
+  uint64_t remaining = (((uint64_t)1 << len) - 1) & ~open_valves;
+
   int best = 0;
-  for (int i = 0; i < len; i++) {
-    if (open_valves[i]) {
-      continue;
-    }
+  while (remaining != 0) {
+    int i = __builtin_ctzll(remaining);
+    remaining &= remaining - 1;
 
     int minutes_to_travel = distances[IDX(current, i, len)];
     if (minutes_to_travel >= minutes) {
@@ -227,11 +230,8 @@ static int best_path(int len, const int *flow_rates, const int *distances, int m
     int minutes_left = minutes - minutes_to_travel - 1;
     int released_pressure = minutes_left * flow_rates[i];
 
-    bool *new_open_valves = malloc(sizeof(*new_open_valves) * len);
-    memcpy(new_open_valves, open_valves, sizeof(*new_open_valves) * len);
-    new_open_valves[i] = true;
+    uint64_t new_open_valves = open_valves | ((uint64_t)1 << i);
     int pressure = released_pressure + best_path(len, flow_rates, distances, minutes_left, i, new_open_valves);
-    free(new_open_valves);
 
     if (pressure > best) {
       best = pressure;
@@ -240,13 +240,15 @@ static int best_path(int len, const int *flow_rates, const int *distances, int m
   return best;
 }
 
+__attribute__((pure))
 static int best_path_2(int len, const int *flow_rates, const int *distances, const int *starting_distances, int minutes,
-                       int current, const bool *open_valves, bool restarted) {
+                       int current, uint64_t open_valves, bool restarted) {
+  uint64_t remaining = (((uint64_t)1 << len) - 1) & ~open_valves;
+
   int best = 0;
-  for (int i = 0; i < len; i++) {
-    if (open_valves[i]) {
-      continue;
-    }
+  while (remaining != 0) {
+    int i = __builtin_ctzll(remaining);
+    remaining &= remaining - 1;
 
     int minutes_to_travel = distances[IDX(current, i, len)];
     if (minutes_to_travel >= minutes) {
@@ -256,13 +258,9 @@ static int best_path_2(int len, const int *flow_rates, const int *distances, con
     int minutes_left = minutes - minutes_to_travel - 1;
     int released_pressure = minutes_left * flow_rates[i];
 
-    bool *new_open_valves = malloc(sizeof(*new_open_valves) * len);
-    memcpy(new_open_valves, open_valves, sizeof(*new_open_valves) * len);
-    new_open_valves[i] = true;
-
+    uint64_t new_open_valves = open_valves | ((uint64_t)1 << i);
     int pressure = released_pressure + best_path_2(len, flow_rates, distances, starting_distances, minutes_left, i,
                                                    new_open_valves, restarted);
-    free(new_open_valves);
 
     if (pressure > best) {
       best = pressure;
@@ -270,19 +268,18 @@ static int best_path_2(int len, const int *flow_rates, const int *distances, con
   }
 
   if (!restarted) {
-    for (int i = 0; i < len; i++) {
-      if (open_valves[i]) {
-        continue;
-      }
+    remaining = (((uint64_t)1 << len) - 1) & ~open_valves;
+    while (remaining != 0) {
+      int i = __builtin_ctzll(remaining);
+      remaining &= remaining - 1;
 
       int minutes_to_travel = starting_distances[i];
       int minutes_left = 26 - minutes_to_travel - 1;
       int released_pressure = minutes_left * flow_rates[i];
-      bool *new_open_valves = malloc(sizeof(*new_open_valves) * len);
-      memcpy(new_open_valves, open_valves, sizeof(*new_open_valves) * len);
-      new_open_valves[i] = true;
+
+      uint64_t new_open_valves = open_valves | ((uint64_t)1 << i);
       int pressure = released_pressure + best_path(len, flow_rates, distances, minutes_left, i, new_open_valves);
-      free(new_open_valves);
+
       if (pressure > best) {
         best = pressure;
       }
@@ -292,17 +289,17 @@ static int best_path_2(int len, const int *flow_rates, const int *distances, con
   return best;
 }
 
+__attribute__((pure))
 static int best_ordering_pressure(const int *flow_rates, const int *distances, const int *starting_distances, int len) {
   int best = 0;
   for (int i = 0; i < len; i++) {
     int minutes_to_travel = starting_distances[i];
     int minutes_left = 30 - minutes_to_travel - 1;
     int released_pressure = minutes_left * flow_rates[i];
-    bool *open_valves = malloc(sizeof(*open_valves) * len);
-    memset(open_valves, 0, sizeof(*open_valves) * len);
-    open_valves[i] = true;
+
+    uint64_t open_valves = (uint64_t)1 << i;
     int pressure = released_pressure + best_path(len, flow_rates, distances, minutes_left, i, open_valves);
-    free(open_valves);
+
     if (pressure > best) {
       best = pressure;
     }
@@ -310,6 +307,7 @@ static int best_ordering_pressure(const int *flow_rates, const int *distances, c
   return best;
 }
 
+__attribute__((pure))
 static int best_ordering_pressure_2(const int *flow_rates, const int *distances, const int *starting_distances,
                                     int len) {
   int best = 0;
@@ -317,12 +315,11 @@ static int best_ordering_pressure_2(const int *flow_rates, const int *distances,
     int minutes_to_travel = starting_distances[i];
     int minutes_left = 26 - minutes_to_travel - 1;
     int released_pressure = minutes_left * flow_rates[i];
-    bool *open_valves = malloc(sizeof(*open_valves) * len);
-    memset(open_valves, 0, sizeof(*open_valves) * len);
-    open_valves[i] = true;
+
+    uint64_t open_valves = (uint64_t)1 << i;
     int pressure = released_pressure +
                    best_path_2(len, flow_rates, distances, starting_distances, minutes_left, i, open_valves, false);
-    free(open_valves);
+
     if (pressure > best) {
       best = pressure;
     }
@@ -335,6 +332,8 @@ static void solution(const char *const input, char *const output,
   int *flow_rates;
   bool *tunnels;
   int len = parse_input(input, &flow_rates, &tunnels);
+
+  ASSERT(len <= 64, "too many valves");
 
   int *distances;
   calc_valve_distances(tunnels, &distances, len);
