@@ -118,7 +118,7 @@ bool aoc_sorted_dynarr_get_or_insert(struct aoc_dynarr *arr, const void *key, vo
 typedef void(aoc_solution_callback)(const char *const, char *const);
 typedef void(aoc_permute_callback)(int *const, void *);
 typedef void(aoc_combinations_callback)(int *const, void *);
-typedef void(aoc_parse_grid_callback)(const char **, void *, int, int, void *);
+typedef void(aoc_parse_grid_callback)(const char **input, void *value, int x, int y, void *ctx);
 
 struct aoc_heap {
   struct aoc_dynarr arr;
@@ -205,6 +205,7 @@ long aoc_parse_signed_long(const char **input);
 
 // Other parsing utils
 void aoc_skip_space(const char **input);
+void aoc_skip_space_ex_newline(const char **input);
 void aoc_expect_text(const char **input, const char *text, size_t len);
 void aoc_expect_char(const char **input, char expect);
 

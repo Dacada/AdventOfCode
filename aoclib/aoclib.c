@@ -684,6 +684,12 @@ void aoc_skip_space(const char **input) {
   }
 }
 
+void aoc_skip_space_ex_newline(const char **input) {
+  while (**input != '\n' && isspace(**input)) {
+    *input += 1;
+  }
+}
+
 void aoc_expect_text(const char **input, const char *text, size_t len) {
   ASSERT(strncmp(*input, text, len) == 0, "parse error: expected text '%s' not found", text);
   *input += len;
