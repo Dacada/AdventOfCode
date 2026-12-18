@@ -1,7 +1,6 @@
 #include <aoclib.h>
 #include <ctype.h>
 #include <limits.h>
-#include <math.h>
 #include <stdio.h>
 
 static unsigned parse_number(const char **const input) {

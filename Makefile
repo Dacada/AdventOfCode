@@ -76,9 +76,6 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 	$(CC) $(PROFILE_CFLAGS) -c $< -o $@
 
 
-2021/7_%: LDLIBS += -lm
-
-
 INTCODE := $(addprefix 2019/,13 15 17 19 21 23 25)
 
 $(addsuffix _rel,$(INTCODE)): 2019/intcode_rel.o
