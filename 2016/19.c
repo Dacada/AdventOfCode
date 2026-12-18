@@ -1,7 +1,6 @@
 #include <aoclib.h>
 #include <ctype.h>
 #include <limits.h>
-#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -32,7 +31,11 @@ static void solution1(const char *const input, char *const output) {
 static void solution2(const char *const input, char *const output) {
   unsigned n = parse_number(input);
 
-  unsigned l = pow(3, floor(log(n) / log(3)));
+  unsigned l = 1;
+  while (l <= n / 3) {
+    l *= 3;
+  }
+
   unsigned result;
   if (l == n) {
     result = n;
