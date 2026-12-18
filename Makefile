@@ -76,7 +76,6 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 	$(CC) $(PROFILE_CFLAGS) -c $< -o $@
 
 
-2020/20_%: LDLIBS += -lm
 2021/7_%: LDLIBS += -lm
 
 

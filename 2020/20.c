@@ -1,6 +1,5 @@
 #include <aoclib.h>
 #include <ctype.h>
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -520,12 +519,13 @@ static struct tile *parse(const char *input, size_t *const len) {
     ASSERT(*input == '\n', "parse error");
   }
 
-  ASSERT(sqrt(*len) - (int)sqrt(*len) == 0, "parse error");
+  unsigned long root = aoc_isqrt(*len);
+  ASSERT(root * root == *len, "parse error");
   return list;
 }
 
 static void create_image(struct tile *const tiles, const size_t tiles_len, struct image *const image) {
-  image_init(image, (int)sqrt(tiles_len));
+  image_init(image, aoc_isqrt(tiles_len));
 
   image_add_first(image, tiles + 0);
 
