@@ -21,13 +21,13 @@ DEBUG_ZIGFLAGS = -O Debug  $(GENERIC_ZIGFLAGS) -fno-strip -fno-omit-frame-pointe
 GDB_ZIGFLAGS = $(DEBUG_ZIGFLAGS)
 PROFILE_ZIGFLAGS = -O ReleaseFast $(GENERIC_ZIGFLAGS) -fno-strip -fno-omit-frame-pointer
 
-aoclib/md5_rel.o: aoclib/md5.zig aoclib/aoclib.h
+aoclib/md5_rel.o: aoclib/md5.zig
 	$(ZIG) $< $(ZIGFLAGS) -femit-bin=$@
-aoclib/md5_dbg.o: aoclib/md5.zig aoclib/aoclib.h
+aoclib/md5_dbg.o: aoclib/md5.zig
 	$(ZIG) $< $(DEBUG_ZIGFLAGS) -femit-bin=$@
-aoclib/md5_gdb.o: aoclib/md5.zig aoclib/aoclib.h
+aoclib/md5_gdb.o: aoclib/md5.zig
 	$(ZIG) $< $(GDB_ZIGFLAGS) -femit-bin=$@
-aoclib/md5_prf.o: aoclib/md5.zig aoclib/aoclib.h
+aoclib/md5_prf.o: aoclib/md5.zig
 	$(ZIG) $< $(PROFILE_ZIGFLAGS) -femit-bin=$@
 
 aoclib/aoclib_rel.o: aoclib/aoclib.c aoclib/aoclib.h
