@@ -1,4 +1,0 @@
-[submodule "lib/jsmn"]
-	path = lib/jsmn
-	url = https://github.com/zserge/jsmn.git
-        ignore = all
