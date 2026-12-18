@@ -1,27 +1,29 @@
 const std = @import("std");
 
 fn VectorizedMD5(p_lanes: comptime_int) type {
+    const Vec = struct {
+        fn Type(T: type, lanes: comptime_int) type {
+            return if (lanes == 1)
+                T
+            else
+                @Vector(lanes, T);
+        }
+    };
+
     return struct {
         const lanes = p_lanes;
 
-        const Word = if (lanes == 1)
-            u32
-        else
-            @Vector(lanes, u32);
-
-        const Byte = if (lanes == 1)
-            u8
-        else
-            @Vector(lanes, u8);
-
-        const Shift = if (lanes == 1)
-            u5
-        else
-            @Vector(lanes, u5);
+        const Word = Vec.Type(u32, lanes);
+        const Byte = Vec.Type(u8, lanes);
+        const Shift = Vec.Type(u5, lanes);
 
         const State = [4]Word;
         const Block = [16]Word;
         const Digest = [32]Byte;
+
+        inline fn broadcast(V: type, value: if (lanes == 1) V else @typeInfo(V).vector.child) V {
+            return if (lanes == 1) value else @splat(value);
+        }
 
         const T: [64]u32 = .{
             0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
@@ -48,10 +50,6 @@ fn VectorizedMD5(p_lanes: comptime_int) type {
 
         const offsets: [4]u32 = .{ 0, 1, 5, 0 };
         const strides: [4]u32 = .{ 1, 5, 3, 7 };
-
-        inline fn broadcast(V: type, value: if (lanes == 1) V else @typeInfo(V).vector.child) V {
-            return if (lanes == 1) value else @splat(value);
-        }
 
         inline fn F(X: Word, Y: Word, Z: Word) Word {
             return (X & Y) | (~X & Z);
