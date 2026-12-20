@@ -758,11 +758,13 @@ void *aoc_parse_sequence(const char **input, int *sequence_len, size_t size, int
 #define CMP(v1, v2, type)                                                                                              \
   const type *p1 = v1;                                                                                                 \
   const type *p2 = v2;                                                                                                 \
-  return *p1 - *p2;
+  return (*p1 > *p2) - (*p1 < *p2);
 
 int aoc_cmp_int(const void *v1, const void *v2){CMP(v1, v2, int)}
 
 int aoc_cmp_long(const void *v1, const void *v2){CMP(v1, v2, long)}
+
+int aoc_cmp_u64(const void *v1, const void *v2){CMP(v1, v2, uint64_t)}
 
 #undef CMP
 

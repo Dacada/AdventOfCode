@@ -222,6 +222,7 @@ void *aoc_parse_sequence(const char **input, int *sequence_len, size_t size, int
 
 __attribute__((pure)) int aoc_cmp_int(const void *v1, const void *v2);
 __attribute__((pure)) int aoc_cmp_long(const void *v1, const void *v2);
+__attribute__((pure)) int aoc_cmp_u64(const void *v1, const void *v2);
 
 __attribute__((const)) int aoc_modulo_int(int a, int b);
 __attribute__((const)) long aoc_modulo_long(long a, long b);
