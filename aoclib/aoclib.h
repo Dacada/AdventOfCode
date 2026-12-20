@@ -117,8 +117,8 @@ bool aoc_sorted_dynarr_try_get_const(const struct aoc_dynarr *arr, const void *k
 bool aoc_sorted_dynarr_get_or_insert(struct aoc_dynarr *arr, const void *key, void **value, aoc_cmp_callback cmp);
 
 typedef void(aoc_solution_callback)(const char *const, char *const);
-typedef void(aoc_permute_callback)(int *const, void *);
-typedef void(aoc_combinations_callback)(int *const, void *);
+typedef void(aoc_permute_callback)(int *, void *);
+typedef void(aoc_combinations_callback)(int *, void *);
 typedef void(aoc_parse_grid_callback)(const char **input, void *value, int x, int y, void *ctx);
 
 struct aoc_heap {
@@ -203,6 +203,11 @@ long aoc_parse_long(const char **input);
 // Same as the above, but also optionally expect '-' or '+' before the number itself.
 int aoc_parse_signed_int(const char **input);
 long aoc_parse_signed_long(const char **input);
+
+// Parse an alphabetic string as bijective base-26
+#define AOC_FORMATTED_BIJECTIVE_BASE26_SIZE 15
+uint64_t aoc_parse_bijective_base26(const char **input, char base);
+void aoc_format_bijective_base26(uint64_t value, char base, char *buffer);
 
 // Other parsing utils
 void aoc_skip_space(const char **input);

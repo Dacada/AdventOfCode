@@ -682,6 +682,46 @@ long aoc_parse_signed_long(const char **input) { return PARSE_SIGNED(aoc_parse_l
 
 #undef PARSE_NUM
 
+uint64_t aoc_parse_bijective_base26(const char **input, char base) {
+  char end = base + 26 - 1;
+  ASSERT(**input >= base && **input <= end, "parse error, expected letter between %c and %c, got %c", base, end, **input);
+
+  uint64_t res = 0;
+  while (**input >= base && **input <= end) {
+    uint64_t digit = **input - base + 1;
+
+    ASSERT(res <= UINT64_MAX / 26, "overflow detected");
+    res *= 26;
+
+    ASSERT(res <= UINT64_MAX - res, "overflow detected");
+    res += digit;
+
+    *input += 1;
+  }
+  return res;
+}
+
+void aoc_format_bijective_base26(uint64_t value, char base, char *buffer) {
+  ASSERT(value != 0, "invalid value");
+
+  int len = 0;
+  while (value) {
+    value--;
+    buffer[len++] = base + value % 26;
+    value /= 26;
+  }
+  buffer[len] = '\0';
+
+  ASSERT(len < AOC_FORMATTED_BIJECTIVE_BASE26_SIZE, "impossible as long as value is uint64_t");
+
+  for (int i = 0; i < len / 2; i++) {
+    int j = len - i - 1;
+    char tmp = buffer[i];
+    buffer[i] = buffer[j];
+    buffer[j] = tmp;
+  }
+}
+
 void aoc_skip_space(const char **input) {
   while (isspace(**input)) {
     *input += 1;
