@@ -44,6 +44,10 @@ void aoc_dbg(const int srcline, const char *const msg, ...) {
 
 #endif
 
+int aoc_manhattan_distance(struct aoc_point a, struct aoc_point b) {
+  return AOC_ABS(a.x - b.x) + AOC_ABS(a.y - b.y);
+}
+
 struct aoc_point aoc_point_move(struct aoc_point p, enum aoc_direction dir) {
   struct aoc_point q = p;
   switch (dir) {

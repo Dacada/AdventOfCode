@@ -50,6 +50,7 @@ enum aoc_direction {
 };
 
 __attribute__((const)) struct aoc_point aoc_point_move(struct aoc_point p, enum aoc_direction dir);
+__attribute__((const)) int aoc_manhattan_distance(struct aoc_point a, struct aoc_point b);
 
 #define aoc_point_in_limits(p, width, height) ((p).x >= 0 && (p).y >= 0 && (p).x < (width) && (p).y < (height))
 #define aoc_invert_dir(dir) (((dir) + 2) % 4)
