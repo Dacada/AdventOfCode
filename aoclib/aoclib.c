@@ -1102,13 +1102,19 @@ static inline uint64_t splitmix64_hash(uint64_t x) {
     return x ^ (x >> 31);
 }
 
-void aoc_hashset_init(struct aoc_hashset *h, size_t capacity_exp) {
+void aoc_hashset_reset(struct aoc_hashset *h) {
   h->count = 0;
+  size_t size = sizeof(*h->set) * ((size_t)1 << h->capacity_exp);
+  memset(h->set, 0xFF, size);
+}
+
+void aoc_hashset_init(struct aoc_hashset *h, size_t capacity_exp) {
   h->capacity_exp = capacity_exp;
 
   size_t size = sizeof(*h->set) * ((size_t)1 << h->capacity_exp);
   h->set = aoc_malloc(size);
-  memset(h->set, 0xFF, size);
+
+  aoc_hashset_reset(h);
 }
 
 void aoc_hashset_free(struct aoc_hashset *h) { free(h->set); }

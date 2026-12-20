@@ -286,6 +286,8 @@ bool aoc_hashset_insert(struct aoc_hashset *h, uint64_t val);
 
 __attribute__((pure)) bool aoc_hashset_contains(struct aoc_hashset *h, uint64_t val);
 
+void aoc_hashset_reset(struct aoc_hashset *h);
+
 // see md5.zig for definitions
 
 // scalar
