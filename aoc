@@ -33,6 +33,10 @@ class NoGNUTimeBinary(Exception):
     pass
 
 
+class NoContactEmail(Exception):
+    pass
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="""
@@ -114,10 +118,14 @@ def get_filename(year: int, day: int, debug: bool) -> str:
 
 
 def get_input_from_aoc(year: int, day: int) -> str:
+    contact_email = os.getenv('CONTACT_EMAIL')
+    if contact_email is None:
+        raise NoContactEmail()
+
     url = "https://adventofcode.com/{}/day/{}/input".format(year, day)
     cookies = {"session": get_session()}
     headers = {
-        "User-Agent": f"{requests.utils.default_user_agent()} (+mailto:{os.getenv('CONTACT_EMAIL')})"
+        "User-Agent": f"{requests.utils.default_user_agent()} (+mailto:{contact_email})"
     }
     r = requests.get(url, cookies=cookies, headers=headers)
     r.raise_for_status()
