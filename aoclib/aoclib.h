@@ -58,8 +58,6 @@ __attribute__((const)) int aoc_manhattan_distance(struct aoc_point a, struct aoc
 #define AOC_2D_IDX(x, y, width) ((y) * (width) + (x))
 #define AOC_3D_IDX(x, y, z, width, height) ((z) * (width) * (height) + (y) * (width) + (x))
 #define AOC_IDX_TO_2D(idx, width) ((struct aoc_point){.x = (idx) % (width), .y = (idx) / (width)})
-#define AOC_IDX_TO_3D(idx, width, height)                                                                              \
-  ((struct aoc_point3d){.x = (idx) % (width), .y = ((idx) / (width)) % (height), .z = (idx) / ((width) * (height))})
 
 // Generic dynamic array implementation
 struct aoc_dynarr {
