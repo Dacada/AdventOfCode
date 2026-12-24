@@ -76,6 +76,14 @@ aoclib/aoclib_%.a: aoclib/aoclib_%.o aoclib/md5_%.o
 	$(CC) $(PROFILE_CFLAGS) -c $< -o $@
 
 
+KNOTHASH := $(addprefix 2017/,10 14)
+
+$(addsuffix _rel,$(KNOTHASH)): 2017/knothash_rel.o
+$(addsuffix _dbg,$(KNOTHASH)): 2017/knothash_dbg.o
+$(addsuffix _gdb,$(KNOTHASH)): 2017/knothash_gdb.o
+$(addsuffix _prf,$(KNOTHASH)): 2017/knothash_prf.o
+
+
 INTCODE := $(addprefix 2019/,13 15 17 19 21 23 25)
 
 $(addsuffix _rel,$(INTCODE)): 2019/intcode_rel.o
